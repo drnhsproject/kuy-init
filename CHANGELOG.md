@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 - On an existing project the agent now reads a sample of the source code (at most 5 files per language, 20 in total) before drafting rules. Config files win over the sample, and the difference is reported.
 - The managed block of `AGENTS.md` no longer says rules 01-14 are binding; it binds the rules listed in the rules index. Existing projects get the new sentence on the next run.

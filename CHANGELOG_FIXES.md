@@ -12,7 +12,7 @@
 | Verifikasi | Test baru gagal sebelum perbaikan. Sesudahnya 23 test lulus. |
 | Pelajaran | Melonggarkan satu sinyal deteksi perlu test untuk kasus yang dulu diselamatkan sinyal itu. |
 | Log Keyword | greenfield, is_project_content, ignored, LICENSE, KUYINIT-FIX-INIT-001 |
-| Deploy | BELUM DEPLOY: belum di-merge atau dirilis, branch `feature/KUYINIT-FIX-INIT-001-brownfield-fit`. |
+| Deploy | ✅ LIVE 2026-12-14: rilis 0.2.0 (tag `v0.2.0`), 25 test lulus. |
 
 ### Fix #1 — Standar user tertimpa standar bawaan saat nama file rule sama
 
@@ -26,4 +26,4 @@
 | Verifikasi | Sebelum: 2 test baru gagal dari 12. Sesudah: 12 test lulus. |
 | Pelajaran | "Belum diedit user" tidak sama dengan "berasal dari template". |
 | Log Keyword | kept_user_edited, bundled, overwrite, KUYINIT-FIX-INIT-001 |
-| Deploy | BELUM DEPLOY: belum di-merge atau dirilis, branch `feature/KUYINIT-FIX-INIT-001-brownfield-fit`. |
+| Deploy | ✅ LIVE 2026-12-14: rilis 0.2.0 (tag `v0.2.0`), 25 test lulus. |
