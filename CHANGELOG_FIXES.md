@@ -1,5 +1,19 @@
 # Changelog Fixes
 
+### Fix #3 — Skill bawaan project ikut di-ignore
+
+| | |
+|---|---|
+| Tanggal | 2026-12-14 |
+| File | `skills/kuy-init/scripts/kuy-init.py`, `evals/test_install.py` |
+| Masalah | `.agents/` berisi skill project, dan `AGENTS.md` milik project, ditambahkan ke `.gitignore` pada project yang belum berupa repo git. |
+| Akar | Pengecualian hanya melihat file yang sudah di-track git, bukan file yang sudah ada di disk. |
+| Fix | Hitung file di `.agents/` yang bukan buatan kuy-init sebelum menulis; jika ada, `.agents/` tidak di-ignore. `AGENTS.md` hanya di-ignore jika dibuat kuy-init (dicatat di manifest). |
+| Verifikasi | Test baru gagal sebelum perbaikan, lalu seluruh test lulus. Dicoba pada salinan project Laravel-Rust berisi 7 skill. |
+| Pelajaran | "Belum di-track git" tidak sama dengan "milik kita". |
+| Log Keyword | gitignore, .agents, skills, project_owned |
+| Deploy | ✅ LIVE 2026-12-14: rilis 0.2.1 (tag `v0.2.1`), 31 test lulus. |
+
 ### Fix #2 — Project berisi kode dianggap greenfield (regresi saat definisi baru dibuat)
 
 | | |

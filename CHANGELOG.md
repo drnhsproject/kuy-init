@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1
+
+- `.agents/` is no longer ignored when it holds files kuy-init did not make, such as a project's own skills.
+- An `AGENTS.md` that existed before kuy-init is no longer ignored.
+- `vite.config.*` is now listed as a convention file.
+
 ## 0.2.0
 
 - On an existing project the agent now reads a sample of the source code (at most 5 files per language, 20 in total) before drafting rules. Config files win over the sample, and the difference is reported.
