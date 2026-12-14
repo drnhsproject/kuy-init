@@ -49,11 +49,12 @@ explaining the result. Scripts live next to this file in `scripts/`; below, `$K`
 /kuy-init --local                 ignore through .git/info/exclude instead of the shared .gitignore
 /kuy-init --code-analysis=auto|force|skip    default auto: skipped when graphify and its graph exist
 /kuy-init --no-ignore             do not touch git ignore files
+/kuy-init --full-standard         existing project: also install the bundled stack and style rules
 ```
 
 ## Step 1 — Detect
 
-Run `$K detect`. It reports `mode` (`greenfield`: no source, no manifest, no commits; otherwise `brownfield`), the
+Run `$K detect`. It reports `mode` (`greenfield`: no manifest and only documentation or repository meta files, even with commits; otherwise `brownfield`), the
 detected `stack`, top-level folders, `legacy_files_present`, the commit-message style sample, whether `AGENTS.md` and
 `.agents/` exist, how many `.agents/` files git already tracks, and graphify state. Also note any instruction in the
 user's message about standards (`--standard`, or sentences like "use PSR-12", "we use trunk-based development").
@@ -92,6 +93,8 @@ Run, in this order (each prints a JSON report):
 2. Then fill what is left from the bundled template: greenfield `$K install --source bundled`;
    brownfield `$K install --source bundled --only meta` (only the process rules 08, 09, 11, 13, 14: they never clash with
    a legacy stack). A greenfield user-standard run also uses plain `--source bundled` so uncovered topics are filled.
+   The script enforces this: on an existing project, `--source bundled` without `--only` installs the process rules
+   only and says so in `notes`. Pass `--full-standard` only when the user asks for the whole bundled standard.
 3. Add `--local`, `--no-ignore`, `--code-analysis=...` to either call as chosen. The scripts copy the helper scripts to
    `.agents/scripts/`, write the `AGENTS.md` block, ignore `.agents/` and `AGENTS.md` (skipping anything git already
    tracks, and saying so), then run the wikilink and code-index scripts.
@@ -112,7 +115,7 @@ edit, and the two refresh commands (`wikilinks.py`, `code-index.py`). Then stop.
 
 ## Never
 
-- Apply the default template's stack or style rules to an existing project.
+- Apply the default template's stack or style rules to an existing project, unless the user asks for `--full-standard`.
 - Edit anything outside `.agents/`, the managed `AGENTS.md` blocks, and the ignore file.
 - Invent conventions the project does not show.
 - Hand-edit generated hubs or `code-analysis/` files.

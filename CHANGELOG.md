@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- A project with no manifest and only documentation or repository meta files is now new, even with commits. Code in any language still makes it existing.
+- On an existing project, `install --source bundled` without `--only` now installs only the process rules (08, 09, 11, 13, 14) and says so in `notes`. New option `--full-standard` installs the whole bundled standard.
+- Fixed: a bundled install no longer overwrites a drafted rule that has the same file name. A rule installed by 0.1.1 that differs from the template is now kept, not updated; delete it to get the new one (on an existing project, also pass `--full-standard` or `--only NN`).
+
 ## 0.1.1
 
 - New "Reply style" block in `SKILL.md`: the reply leads with the answer, with no greeting, announcement or recap; complete short sentences; negations, numbers and units are never shortened; warnings and questions to the user keep full wording. Text saved to files still follows the skill's own file rules.

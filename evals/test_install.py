@@ -1,0 +1,191 @@
+"""Installer tests: run kuy-init.py against temporary fixture projects."""
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parents[1] / "skills" / "kuy-init" / "scripts" / "kuy-init.py"
+ALL = [f"{n:02d}" for n in range(1, 15)]
+META = ["08", "09", "11", "13", "14"]
+
+
+class InstallTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name) / "project"
+        self.root.mkdir()
+        subprocess.run(["git", "init", "-q", str(self.root)], check=True)
+
+    def write(self, rel, text="x = 1\n"):
+        path = self.root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+    def install(self, *extra):
+        proc = subprocess.run(
+            [sys.executable, str(SCRIPT), "install", "--root", str(self.root), "--code-analysis", "skip", *extra],
+            capture_output=True, text=True, check=True)
+        return json.loads(proc.stdout)
+
+    def rules(self):
+        found = (self.root / ".agents" / "rules").glob("[0-9][0-9]-*.md")
+        return sorted(p.name[:2] for p in found if p.name[:2] != "00")
+
+    def limit_notes(self, report):
+        return [n for n in report["notes"] if "--full-standard" in n]
+
+    def test_existing_project_gets_only_process_rules_and_a_note(self):
+        self.write("app.py")
+        report = self.install()
+        self.assertEqual(self.rules(), META)
+        self.assertEqual(len(self.limit_notes(report)), 1)
+
+    def test_dry_run_reports_the_same_limit_and_writes_nothing(self):
+        self.write("app.py")
+        report = self.install("--dry-run")
+        self.assertEqual(len(self.limit_notes(report)), 1)
+        self.assertEqual(sorted(k for k in report["created"] if "/rules/" in k)[0][:17], ".agents/rules/08-")
+        self.assertFalse((self.root / ".agents").exists())
+
+    def test_override_installs_every_missing_rule(self):
+        self.write("app.py")
+        report = self.install("--full-standard")
+        self.assertEqual(self.rules(), ALL)
+        self.assertEqual(self.limit_notes(report), [])
+
+    def test_new_project_gets_every_rule(self):
+        report = self.install()
+        self.assertEqual(self.rules(), ALL)
+        self.assertEqual(self.limit_notes(report), [])
+
+    def test_drafted_rules_are_never_limited(self):
+        self.write("app.py")
+        with tempfile.TemporaryDirectory() as draft:
+            Path(draft, "02-coding-standards.md").write_text("# Drafted\n", encoding="utf-8")
+            report = self.install("--source", draft)
+        self.assertEqual(self.rules(), ["02"])
+        self.assertEqual(self.limit_notes(report), [])
+
+    def test_explicit_selection_is_kept(self):
+        self.write("app.py")
+        report = self.install("--only", "07")
+        self.assertEqual(self.rules(), ["07"])
+        self.assertEqual(self.limit_notes(report), [])
+
+    def test_rerun_still_refreshes_bundled_rules_already_installed(self):
+        self.install()
+        self.write("app.py")
+        report = self.install()
+        self.assertEqual(sum("/rules/" in k for k in report["unchanged"]), 14)
+
+    def test_limit_does_not_overwrite_a_drafted_rule_with_a_bundled_name(self):
+        self.write("app.py")
+        with tempfile.TemporaryDirectory() as draft:
+            Path(draft, "02-coding-standards.md").write_text("# Drafted\n", encoding="utf-8")
+            self.install("--source", draft)
+        self.install()
+        rule = self.root / ".agents" / "rules" / "02-coding-standards.md"
+        self.assertEqual(rule.read_text(encoding="utf-8"), "# Drafted\n")
+
+    def test_empty_selection_does_not_bypass_the_limit(self):
+        self.write("app.py")
+        report = self.install("--only", ",")
+        self.assertEqual(self.rules(), META)
+        self.assertEqual(len(self.limit_notes(report)), 1)
+
+    def draft_then_bundled(self, forget_origin=False):
+        with tempfile.TemporaryDirectory() as draft:
+            Path(draft, "02-coding-standards.md").write_text("# Drafted\n", encoding="utf-8")
+            self.install("--source", draft)
+        if forget_origin:  # a manifest written by 0.1.1 has no record of where a rule came from
+            manifest = self.root / ".agents" / ".kuy-init.json"
+            data = json.loads(manifest.read_text(encoding="utf-8"))
+            data.pop("bundled", None)
+            manifest.write_text(json.dumps(data), encoding="utf-8")
+        report = self.install()
+        rule = self.root / ".agents" / "rules" / "02-coding-standards.md"
+        self.assertEqual(rule.read_text(encoding="utf-8"), "# Drafted\n")
+        self.assertIn(".agents/rules/02-coding-standards.md", report["kept_user_edited"])
+        self.assertEqual(self.rules(), ALL)
+
+    def test_new_project_keeps_the_user_standard(self):
+        self.draft_then_bundled()
+
+    def test_user_standard_survives_a_manifest_without_origin(self):
+        self.draft_then_bundled(forget_origin=True)
+
+    def test_bundled_rule_is_still_updated(self):
+        self.install()
+        self.write("package.json", "{}")
+        report = self.install()
+        self.assertIn(".agents/rules/01-tech-stack.md", report["updated"])
+
+
+    def mode(self, *files, commit=True):
+        for rel in files:
+            self.write(rel, "text\n")
+        if commit:
+            git = ["git", "-C", str(self.root), "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+            subprocess.run([*git, "add", "-A"], check=True)
+            subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "init"], check=True)
+        proc = subprocess.run([sys.executable, str(SCRIPT), "detect", "--root", str(self.root)],
+                              capture_output=True, text=True, check=True)
+        return json.loads(proc.stdout)["mode"]
+
+    def test_committed_documentation_and_meta_files_are_a_new_project(self):
+        self.assertEqual(self.mode("README.md", "LICENSE", ".gitignore", "docs/idea.txt"), "greenfield")
+
+    def test_agent_tool_settings_do_not_make_a_project_existing(self):
+        self.assertEqual(self.mode("README.md", ".claude/settings.json", ".cursor/rules/a.mdc"), "greenfield")
+
+    def test_source_in_an_unlisted_language_is_existing(self):
+        self.assertEqual(self.mode("lib/main.dart", commit=False), "brownfield")
+
+    def test_cmake_file_is_not_documentation(self):
+        self.assertEqual(self.mode("CMakeLists.txt"), "brownfield")
+
+    def test_manifest_without_source_is_existing(self):
+        self.assertEqual(self.mode("go.mod"), "brownfield")
+
+
+    def test_code_ignored_by_an_enclosing_repository_is_existing(self):
+        outer = self.root.parent
+        subprocess.run(["git", "init", "-q", str(outer)], check=True)
+        (outer / ".gitignore").write_text("*\n", encoding="utf-8")
+        self.root = outer / "ignored"
+        self.write("app.py")
+        self.assertEqual(self.mode(commit=False), "brownfield")
+
+    def test_deleted_bundled_rule_stays_deleted_under_the_limit(self):
+        self.install()
+        (self.root / ".agents" / "rules" / "02-coding-standards.md").unlink()
+        self.write("app.py")
+        self.install()
+        self.assertNotIn("02", self.rules())
+
+    def test_other_license_names_are_documentation(self):
+        self.assertEqual(self.mode("README.md", "LICENCE", "license", "COPYING", "UNLICENSE"), "greenfield")
+
+
+    def test_source_files_named_like_a_license_are_existing(self):
+        for name in ("license.c", "copying.cpp", "LicenseManager.dart", "license_check.sh", "licenses.json"):
+            with self.subTest(name=name):
+                path = self.root / name
+                self.write(name)
+                self.assertEqual(self.mode(commit=False), "brownfield")
+                path.unlink()
+
+    def test_license_variants_are_documentation(self):
+        self.assertEqual(self.mode("LICENSE-MIT", "LICENSE.apache", "license.md", "COPYING.LESSER"), "greenfield")
+
+    def test_only_ignored_files_in_its_own_repository_is_new(self):
+        self.write(".git/info/exclude", ".env\n")  # leaves git with an empty file list
+        self.write(".env", "A=1\n")
+        self.assertEqual(self.mode(commit=False), "greenfield")
+
+
+if __name__ == "__main__":
+    unittest.main()

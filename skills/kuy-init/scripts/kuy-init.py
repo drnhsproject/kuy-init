@@ -4,13 +4,15 @@
   kuy-init.py detect [--root DIR]
       Print JSON: greenfield/brownfield, stack, layout, legacy-convention files, graphify state.
   kuy-init.py install [--root DIR] [--source bundled|DIR] [--only meta|NN,NN] [--dry-run] [--local] [--no-ignore]
-                      [--code-analysis auto|force|skip]
+                      [--full-standard] [--code-analysis auto|force|skip]
       Copy rule files from SOURCE into .agents/rules/, the helper scripts into .agents/scripts/,
       write the managed block of AGENTS.md, ignore .agents/ and AGENTS.md in git, then run the
       wikilink and code-index scripts. Never overwrites a file the user edited (hash manifest in
       .agents/.kuy-init.json) and never touches an existing file outside the managed block.
       Run it first with a DIR of rules you drafted (user standard or legacy rules), then with
       `--source bundled`, which only fills in rule files that are still missing.
+      On an existing project, `--source bundled` without `--only` installs the process rules only;
+      `--full-standard` installs the whole bundled standard.
 
 Standard library only. Prints a JSON report.
 """
@@ -29,6 +31,12 @@ BUNDLED_RULES = SKILL / "assets" / "rules"
 SCRIPTS = ["wikilinks.py", "code-index.py"]
 META_RULES = ["08", "09", "11", "13", "14"]  # process rules that never conflict with a legacy stack or style
 MANIFEST = ".kuy-init.json"
+# a project holding only these, and no manifest, is new: any other file counts, whatever its language
+DOC_SUFFIXES = {".md", ".markdown", ".rst", ".adoc", ".txt"}
+META_FILES = {".gitignore", ".gitattributes", ".editorconfig", ".gitkeep", ".DS_Store"}
+LICENSE_NAMES = {"license", "licence", "copying", "unlicense"}
+LICENSE_SUFFIXES = {"", ".mit", ".apache", ".bsd", ".gpl", ".lesser"} | DOC_SUFFIXES
+AGENT_DIRS = {".claude", ".codex", ".cursor", ".gemini"}
 BLOCK_START, BLOCK_END = "<!-- kuy-init:start -->", "<!-- kuy-init:end -->"
 IGNORE_LINES = [".agents/", "AGENTS.md"]
 SKIP = {".git", "node_modules", "dist", "build", "out", "vendor", "target", "__pycache__", ".venv", "venv",
@@ -74,7 +82,8 @@ def git_z(root: Path, *args: str) -> list[str] | None:
 
 def project_files(root: Path) -> list[str]:
     listed = git_z(root, "ls-files", "-z", "-co", "--exclude-standard")
-    if listed is not None:
+    # an empty list for a folder inside another repository may mean that repository ignores it: walk it then
+    if listed is not None and (listed or not (git(root, "rev-parse", "--show-prefix") or "").strip()):
         names = listed
     else:
         names = [str(p.relative_to(root)) for p in root.rglob("*") if p.is_file()]
@@ -122,12 +131,24 @@ def detect_stack(root: Path) -> list[str]:
     return found
 
 
+def is_project_content(name: str) -> bool:
+    path = Path(name)
+    if AGENT_DIRS & set(path.parts[:-1]) or path.name in META_FILES:
+        return False
+    if path.name == "CMakeLists.txt":
+        return True
+    # the whole base name must be a license word: `LicenseManager.dart` and `license.c` are code
+    if re.split(r"[.-]", path.name.lower())[0] in LICENSE_NAMES and path.suffix.lower() in LICENSE_SUFFIXES:
+        return False
+    return path.suffix.lower() not in DOC_SUFFIXES
+
+
 def detect(root: Path) -> dict:
     files = project_files(root)
     sources = [f for f in files if Path(f).suffix.lower() in SOURCE_EXT]
     commits = git(root, "rev-list", "--count", "HEAD")
     stack = detect_stack(root)
-    brown = bool(sources or stack or (commits and commits.strip() not in ("", "0")))
+    brown = bool(stack or any(is_project_content(f) for f in files))
     tops: dict[str, int] = {}
     for name in files:
         parts = Path(name).parts
@@ -312,9 +333,17 @@ def install(args) -> dict:
     source = BUNDLED_RULES if args.source == "bundled" else Path(args.source).resolve()
     if not source.is_dir():
         sys.exit(f"source folder not found: {source}")
-    only = {n for n in (META_RULES if args.only == "meta" else args.only.split(",")) if n} if args.only else None
+    only = {n for n in (META_RULES if args.only == "meta" else args.only.split(",")) if n} or None if args.only else None
+    # rules an earlier run installed from the bundled template are still refreshed under the limit
+    bundled = set(inst.manifest.get("bundled", []))
+    refresh: set[str] = set()
+    if args.source == "bundled" and only is None and info["mode"] == "brownfield" and not args.full_standard:
+        only, refresh = set(META_RULES), bundled
+        inst.report["notes"].append(f"existing project: bundled standard limited to rules {', '.join(META_RULES)}; "
+                                    "use --full-standard to install all of it")
     for rule in sorted(source.glob("*.md")):
-        if only and rule.name[:2] not in only:
+        key = f".agents/rules/{rule.name}"
+        if only and rule.name[:2] not in only and not (key in refresh and (root / key).exists()):
             continue
         text = rule.read_text(encoding="utf-8")
         if args.source == "bundled":
@@ -322,7 +351,18 @@ def install(args) -> dict:
             if clash:
                 continue  # a drafted rule with the same number already covers this topic
             text = text.replace("{{STACK}}", stack_text(info)).replace("{{LAYOUT}}", layout_text(info))
+        target = inst.agents / "rules" / rule.name
+        # the bundled template only updates a rule it is known to have written: a drafted one may share its name
+        if args.source == "bundled" and key not in bundled and target.exists() \
+                and target.read_text(encoding="utf-8", errors="replace") != text:
+            inst.report["kept_user_edited"].append(key)
+            continue
         inst.put(f"rules/{rule.name}", text)
+        if args.source != "bundled":
+            bundled.discard(key)
+        elif key not in inst.report["kept_user_edited"]:
+            bundled.add(key)
+    inst.manifest["bundled"] = sorted(bundled)
     for name in SCRIPTS:
         inst.put(f"scripts/{name}", (SKILL / "scripts" / name).read_text(encoding="utf-8"))
     inst.agents_md()
@@ -345,6 +385,7 @@ def main() -> int:
     i.add_argument("--root", default=".")
     i.add_argument("--source", default="bundled")
     i.add_argument("--only", default="", help="'meta' or comma-separated rule numbers, e.g. 08,09 (default: all)")
+    i.add_argument("--full-standard", action="store_true", help="existing project: install every bundled rule")
     i.add_argument("--dry-run", action="store_true")
     i.add_argument("--local", action="store_true")
     i.add_argument("--no-ignore", action="store_true")

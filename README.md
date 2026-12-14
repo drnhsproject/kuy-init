@@ -15,6 +15,7 @@ It is a plain `SKILL.md` folder (plus scripts that need only Python 3), so it wo
 /kuy-init --yes                   skip the confirmation question
 /kuy-init --local                 ignore via .git/info/exclude instead of .gitignore
 /kuy-init --code-analysis=auto|force|skip
+/kuy-init --full-standard         existing project: also install the bundled stack and style rules
 ```
 
 ## Install
@@ -39,7 +40,7 @@ Requirements: Python 3 and git. Restart the agent session after installing, then
 
 ## What happens when you run it
 
-1. **Detect.** It checks whether the project is new (no source, manifest or commits) or existing, and which stack, folders, configs and commit style it has.
+1. **Detect.** It checks whether the project is new (no manifest and only documentation or repository meta files, even with commits) or existing, and which stack, folders, configs and commit style it has.
 2. **Choose the rule source.** Your own standard if you gave one, otherwise the project's existing conventions (existing code), otherwise the bundled neutral standard (new project).
 3. **Preview and ask once.** It shows exactly which files it will create and which it will leave alone. Nothing is written until you confirm (skipped with `--yes`; `--dry-run` stops here).
 4. **Install.** It creates `.agents/` with the rules, helper scripts and symbol index, adds a managed block to `AGENTS.md`, and appends `.agents/` and `AGENTS.md` to `.gitignore`.
@@ -55,7 +56,7 @@ Re-running is safe: rule files you edited are kept, the rest is refreshed.
 |---|---|
 | New, no instruction | A neutral bundled standard (14 short rules: stack, coding, architecture, folders, workflow, testing, performance, documentation, exceptions, security and data, tracking, UI best practices, code analysis, wikilinks). Stack and layout are filled from what is detected. |
 | New, you give a standard | Your wording wins; the bundled rules only fill the topics you did not cover. |
-| Existing (brownfield) | The project's own conventions, read from its configs, CI, contribution guide and commit history, written as descriptive rules. Only process rules (documentation, exceptions, tracking, code analysis, wikilinks) come from the template. |
+| Existing (brownfield) | The project's own conventions, read from its configs, CI, contribution guide and commit history, written as descriptive rules. Only process rules (documentation, exceptions, tracking, code analysis, wikilinks) come from the template; the installer enforces this unless you pass `--full-standard`. |
 
 All rules are plain Markdown owned by you after install; edit them freely. Re-running the skill never overwrites a file
 you edited (a hash manifest in `.agents/.kuy-init.json` tells it apart).
@@ -86,5 +87,6 @@ skipped unless you pass `--force`.
 
 `evals/triggers-kuy-init.json` holds trigger queries; run `python3 evals/run-triggers.py evals/triggers-kuy-init.json`
 (drives the `claude` CLI; billed sessions). `evals/fixtures/` holds a small mixed-language project for the scripts.
+Installer tests: `python3 -m unittest discover -s evals -p 'test_*.py'`.
 
 MIT licensed.
