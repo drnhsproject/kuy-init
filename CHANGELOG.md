@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- On an existing project the agent now reads a sample of the source code (at most 5 files per language, 20 in total) before drafting rules. Config files win over the sample, and the difference is reported.
 - The managed block of `AGENTS.md` no longer says rules 01-14 are binding; it binds the rules listed in the rules index. Existing projects get the new sentence on the next run.
 - A project with no manifest and only documentation or repository meta files is now new, even with commits. Code in any language still makes it existing.
 - On an existing project, `install --source bundled` without `--only` now installs only the process rules (08, 09, 11, 13, 14) and says so in `notes`. New option `--full-standard` installs the whole bundled standard.

@@ -56,7 +56,7 @@ Re-running is safe: rule files you edited are kept, the rest is refreshed.
 |---|---|
 | New, no instruction | A neutral bundled standard (14 short rules: stack, coding, architecture, folders, workflow, testing, performance, documentation, exceptions, security and data, tracking, UI best practices, code analysis, wikilinks). Stack and layout are filled from what is detected. |
 | New, you give a standard | Your wording wins; the bundled rules only fill the topics you did not cover. |
-| Existing (brownfield) | The project's own conventions, read from its configs, CI, contribution guide and commit history, written as descriptive rules. Only process rules (documentation, exceptions, tracking, code analysis, wikilinks) come from the template; the installer enforces this unless you pass `--full-standard`. |
+| Existing (brownfield) | The project's own conventions, read from its configs, CI, contribution guide, commit history and a small sample of the source code (at most 5 files per language, 20 in total), written as descriptive rules. Only process rules (documentation, exceptions, tracking, code analysis, wikilinks) come from the template; the installer enforces this unless you pass `--full-standard`. |
 
 All rules are plain Markdown owned by you after install; edit them freely. Re-running the skill never overwrites a file
 you edited (a hash manifest in `.agents/.kuy-init.json` tells it apart).
