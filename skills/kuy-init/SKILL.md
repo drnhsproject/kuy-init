@@ -106,7 +106,7 @@ Run, in this order (each prints a JSON report):
    only and says so in `notes`. Pass `--full-standard` only when the user asks for the whole bundled standard.
 3. Add `--local`, `--no-ignore`, `--code-analysis=...` to either call as chosen. The scripts copy the helper scripts to
    `.agents/scripts/`, write the `AGENTS.md` block, ignore `.agents/` and `AGENTS.md` (skipping anything git already
-   tracks, and saying so), then run the wikilink and code-index scripts.
+   tracks, `.agents/` when it holds files kuy-init did not make, and an `AGENTS.md` that existed before, and saying so), then run the wikilink and code-index scripts.
 
 ## Step 5 — Verify
 

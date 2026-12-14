@@ -204,5 +204,50 @@ class InstallTest(unittest.TestCase):
         self.assertEqual(rule.read_text(encoding="utf-8"), "# Edited by me\n")
 
 
+    def ignored(self):
+        path = self.root / ".gitignore"
+        return path.read_text(encoding="utf-8").split() if path.is_file() else []
+
+    def test_agents_folder_with_project_files_is_not_ignored(self):
+        self.write(".agents/skills/demo/SKILL.md", "# Demo\n")
+        self.write("app.py")
+        report = self.install()
+        self.assertNotIn(".agents/", self.ignored())
+        self.assertTrue(any("not made by kuy-init" in n for n in report["notes"]))
+
+    def test_own_agents_folder_is_still_ignored_without_a_note_on_rerun(self):
+        self.write("app.py")
+        self.install()
+        self.write(".agents/plans/2026/plan.md", "# Plan\n")
+        report = self.install()
+        self.assertIn(".agents/", self.ignored())
+        self.assertFalse(any("not made by kuy-init" in n for n in report["notes"]))
+
+    def test_generated_files_do_not_count_as_project_files(self):
+        self.write("app.py")
+        self.install("--no-ignore", "--code-analysis", "force")
+        self.install()
+        self.assertIn(".agents/", self.ignored())
+
+    def test_vite_config_is_listed_as_a_convention_file(self):
+        self.write("vite.config.ts", "export default {}\n")
+        proc = subprocess.run([sys.executable, str(SCRIPT), "detect", "--root", str(self.root)],
+                              capture_output=True, text=True, check=True)
+        self.assertIn("vite.config.ts", json.loads(proc.stdout)["legacy_files_present"])
+
+
+    def test_existing_agents_md_is_not_ignored(self):
+        self.write("AGENTS.md", "# Mine\n")
+        report = self.install()
+        self.assertNotIn("AGENTS.md", self.ignored())
+        self.assertTrue(any("AGENTS.md existed before" in n for n in report["notes"]))
+
+    def test_agents_md_made_by_kuy_init_is_ignored_even_on_a_later_run(self):
+        self.install("--no-ignore")
+        report = self.install()
+        self.assertIn("AGENTS.md", self.ignored())
+        self.assertFalse(any("AGENTS.md existed before" in n for n in report["notes"]))
+
+
 if __name__ == "__main__":
     unittest.main()

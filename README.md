@@ -65,7 +65,7 @@ you edited (a hash manifest in `.agents/.kuy-init.json` tells it apart).
 
 - `.agents/rules/*.md`, `.agents/scripts/{wikilinks,code-index}.py`, `.agents/code-analysis/`, `.agents/.kuy-init.json`
 - `AGENTS.md`: created, or extended with a managed block; your existing text is untouched
-- `.gitignore`: `.agents/` and `AGENTS.md` appended (skipped for anything git already tracks)
+- `.gitignore`: `.agents/` and `AGENTS.md` appended (skipped for anything git already tracks, and `.agents/` is not ignored when it already holds your own files, such as skills; an `AGENTS.md` you already had is not ignored either)
 
 It never changes your source, configs or lockfiles, and never commits or deletes. Because `.agents/` is ignored by
 default, teammates do not receive the rules unless they run the skill too or you remove the lines from `.gitignore`.

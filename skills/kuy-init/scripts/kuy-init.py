@@ -48,7 +48,8 @@ LEGACY_FILES = [".editorconfig", ".prettierrc", ".prettierrc.json", ".prettierrc
                 "pyproject.toml", "setup.cfg", "tox.ini", ".flake8", "ruff.toml", "phpcs.xml", "pint.json",
                 "phpunit.xml", ".golangci.yml", "rustfmt.toml", ".rubocop.yml", "CONTRIBUTING.md", "CLAUDE.md",
                 "AGENTS.md", "README.md", "Makefile", "package.json", "composer.json", "go.mod", "Cargo.toml",
-                "pom.xml", "build.gradle", "Gemfile", "vitest.config.ts", "jest.config.js", "pytest.ini", ".github/workflows"]
+                "pom.xml", "build.gradle", "Gemfile", "vitest.config.ts", "jest.config.js", "pytest.ini", ".github/workflows",
+                "vite.config.ts", "vite.config.js", "vite.config.mjs", "vite.config.mts"]
 NODE_HINTS = {"react": "React", "vue": "Vue", "svelte": "Svelte", "next": "Next.js", "nuxt": "Nuxt", "vite": "Vite",
               "express": "Express", "@nestjs/core": "NestJS", "typescript": "TypeScript", "tailwindcss": "Tailwind CSS",
               "bootstrap": "Bootstrap", "vitest": "Vitest", "jest": "Jest", "eslint": "ESLint", "prettier": "Prettier",
@@ -216,6 +217,15 @@ class Installer:
         self.manifest.setdefault("files", {})
         self.report = {"created": [], "updated": [], "kept_user_edited": [], "unchanged": [], "notes": []}
 
+    def project_owned(self) -> int:
+        """Files under .agents/ that kuy-init neither installed nor generates."""
+        def ours(path: Path) -> bool:
+            rel = path.relative_to(self.agents)
+            return (f".agents/{rel.as_posix()}" in self.manifest["files"] or path.name in (MANIFEST, ".DS_Store")
+                    or rel.parts[0] == "code-analysis" or "__pycache__" in rel.parts
+                    or path.name == f"00-{path.parent.name}.md")
+        return sum(1 for p in self.agents.rglob("*") if p.is_file() and not ours(p))
+
     def inside_root(self, path: Path) -> bool:
         try:
             path.resolve().relative_to(self.root.resolve())
@@ -276,7 +286,7 @@ class Installer:
             with open(path, "w", encoding="utf-8", newline="") as handle:
                 handle.write(text)
 
-    def ignore(self, local: bool, info: dict) -> None:
+    def ignore(self, local: bool, info: dict, owned: int) -> None:
         if info["agents_tracked_in_git"]:
             self.report["notes"].append(f"git already tracks {info['agents_tracked_in_git']} file(s) under .agents/: left out of the ignore list")
             lines = [l for l in IGNORE_LINES if l != ".agents/"]
@@ -300,6 +310,12 @@ class Installer:
         eol = "\r\n" if "\r\n" in existing else "\n"
         have = {l.strip() for l in existing.splitlines()}
         add = [l for l in lines if l not in have and l.rstrip("/") not in have]
+        if owned and ".agents/" in add:
+            add.remove(".agents/")
+            self.report["notes"].append(f".agents/ holds {owned} file(s) not made by kuy-init: not ignored, so they stay shareable")
+        if "AGENTS.md" in add and not self.manifest.get("agents_md_created"):
+            add.remove("AGENTS.md")
+            self.report["notes"].append("AGENTS.md existed before kuy-init: not ignored, so it stays shareable")
         if not add:
             self.report["unchanged"].append(str(path.relative_to(self.root)) if path.is_relative_to(self.root) else str(path))
             return
@@ -330,6 +346,9 @@ def install(args) -> dict:
     root = Path(args.root).resolve()
     info = detect(root)
     inst = Installer(root, args.dry_run)
+    owned = inst.project_owned()  # counted before anything is written
+    if not (root / "AGENTS.md").exists():
+        inst.manifest["agents_md_created"] = True
     source = BUNDLED_RULES if args.source == "bundled" else Path(args.source).resolve()
     if not source.is_dir():
         sys.exit(f"source folder not found: {source}")
@@ -367,7 +386,7 @@ def install(args) -> dict:
         inst.put(f"scripts/{name}", (SKILL / "scripts" / name).read_text(encoding="utf-8"))
     inst.agents_md()
     if not args.no_ignore:
-        inst.ignore(args.local, info)
+        inst.ignore(args.local, info, owned)
     inst.save_manifest()
     if not args.dry_run:
         mode = args.code_analysis
