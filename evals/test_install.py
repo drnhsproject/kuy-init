@@ -187,5 +187,22 @@ class InstallTest(unittest.TestCase):
         self.assertEqual(self.mode(commit=False), "greenfield")
 
 
+    def test_hub_text_names_no_rule_range(self):
+        self.install()
+        hub = (self.root / "AGENTS.md").read_text(encoding="utf-8")
+        self.assertNotIn("01-14", hub)
+        self.assertIn("The rules listed there are binding", hub)
+
+    def test_rerun_keeps_user_text_and_an_edited_rule(self):
+        self.write("AGENTS.md", "# Mine\n\nKeep this line.\n")
+        self.write("app.py")
+        self.install()
+        rule = self.root / ".agents" / "rules" / "08-documentation.md"
+        rule.write_text("# Edited by me\n", encoding="utf-8")
+        self.install()
+        self.assertIn("Keep this line.", (self.root / "AGENTS.md").read_text(encoding="utf-8"))
+        self.assertEqual(rule.read_text(encoding="utf-8"), "# Edited by me\n")
+
+
 if __name__ == "__main__":
     unittest.main()

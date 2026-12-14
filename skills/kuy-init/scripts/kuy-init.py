@@ -195,7 +195,7 @@ def managed_block() -> str:
 
 This project keeps its agent rules in `.agents/`. They are the reference for development; the user may edit them at any time.
 
-- Read [[rules/00-rules|the rules index]] first, then only the rules that match the task. Rules 01-14 are binding for code-writing and review work.
+- Read [[rules/00-rules|the rules index]] first, then only the rules that match the task. The rules listed there are binding for code-writing and review work.
 - Find code through the generated symbol index before reading files: `grep -n -i "<name>" .agents/code-analysis/*.md` ([[code-analysis/INDEX|code-analysis index]]). If graphify is installed, prefer `graphify query "<question>"`.
 - Every Markdown document under `.agents/` must be wikilinked from its folder hub ([[rules/14-wikilinks]]). After adding or moving documents run `python3 .agents/scripts/wikilinks.py`.
 - After changing code run `python3 .agents/scripts/code-index.py` to refresh the symbol index.
