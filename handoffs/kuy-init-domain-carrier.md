@@ -5,7 +5,7 @@ Status: DITUNDA · Service: skills/kuy-init · Diperbarui: 2026-12-16 15:51
 Tidak ada. Menunggu satu pengecekan owner.
 
 ## Status terakhir
-- T1–T3 selesai di branch `feature/KUYINIT-FEAT-CARRIER-001-domain-carrier`. Belum di-push, belum dirilis.
+- T1–T3 selesai di branch `feature/KUYINIT-FEAT-CARRIER-001-domain-carrier`. Sudah di-merge ke main dan dirilis 0.3.0 (tag `v0.3.0`).
 - Review dan QA selesai, 45 test lulus, 0 temuan terbuka (Fix #4 dan #5 di CHANGELOG_FIXES.md).
 - Plan lokal (tidak di git): `.agents/plans/2026/12/16/2026-12-16-KUYINIT-FEAT-CARRIER-001-domain-carrier.md`, masih IN PROGRESS.
 
@@ -15,8 +15,7 @@ Tidak ada. Menunggu satu pengecekan owner.
 
 ## Langkah berikutnya
 - [ ] KUYINIT-FEAT-CARRIER-001-T2 OWNER-VERIFY: jalankan `/kuy-init --domain=demo` di project coba, lalu baca carrier. Salinan skill terpasang mungkin belum diperbarui.
-- [ ] Sesudah itu: tutup plan (DONE), push dan buka PR.
-- [ ] Sesudah merge dan rilis: isi baris Deploy di Fix #4 dan #5, lalu hapus file ini.
+- [ ] Sesudah itu: tutup plan (DONE), lalu hapus file ini.
 
 ## Jangan lakukan
 - Jangan anggap OWNER-VERIFY lulus tanpa laporan user.

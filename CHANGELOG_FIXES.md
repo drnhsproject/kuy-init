@@ -12,7 +12,7 @@
 | Verifikasi | Test gagal sebelum perbaikan, lalu 45 test lulus. Diverifikasi ulang QA; belum dirilis. |
 | Pelajaran | Validasi karakter tidak cukup untuk nama file. |
 | Log Keyword | KUYINIT-FEAT-CARRIER-001, QA-1, QA-2 |
-| Deploy | BELUM DIRILIS |
+| Deploy | ✅ LIVE 2026-12-16: rilis 0.3.0 (tag `v0.3.0`), 45 test lulus. |
 
 ### Fix #4 — `--domain` menimpa rule buatan user: manifest tidak membedakan asal file
 
@@ -26,7 +26,7 @@
 | Verifikasi | 5 test baru: gagal sebelum perbaikan, lalu 44 test lulus. Belum dirilis. |
 | Pelajaran | "Ada di manifest" tidak sama dengan "berasal dari template". |
 | Log Keyword | KUYINIT-FEAT-CARRIER-001, carrier, kept_user_edited |
-| Deploy | BELUM DIRILIS |
+| Deploy | ✅ LIVE 2026-12-16: rilis 0.3.0 (tag `v0.3.0`), 45 test lulus. |
 
 ### Fix #3 — Skill bawaan project ikut di-ignore
 

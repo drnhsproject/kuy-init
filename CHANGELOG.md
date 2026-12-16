@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 - New option `install --domain=<name> [--prefix=BC]` writes the rule carrier `.agents/rules/domain-<name>.md`. A normal install does not change. (KUYINIT-FEAT-CARRIER-001)
 
