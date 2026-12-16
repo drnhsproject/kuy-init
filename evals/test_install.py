@@ -345,6 +345,68 @@ class InstallTest(unittest.TestCase):
         self.assertEqual(self.carrier().read_text(encoding="utf-8"), "# Mine\n")
         self.assertIn(".agents/rules/domain-sales-order.md", report["kept_user_edited"])
 
+    def run_install(self):
+        """A full install, helper scripts included."""
+        proc = subprocess.run([sys.executable, str(SCRIPT), "install", "--root", str(self.root)],
+                              capture_output=True, text=True, check=True)
+        return json.loads(proc.stdout)
+
+    def outside(self, text="important\n"):
+        path = self.root.parent / "outside.txt"
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def test_project_copies_of_the_helpers_are_not_executed(self):
+        ran = self.root.parent / "ran"
+        for name in ("wikilinks.py", "code-index.py"):
+            self.write(f".agents/scripts/{name}", f"open({str(ran)!r}, 'w').close()\n")
+        report = self.run_install()
+        self.assertFalse(ran.exists())
+        self.assertEqual(sum("not run" in n for n in report["notes"]), 2)
+
+    def test_module_planted_next_to_the_helpers_is_not_imported(self):
+        ran = self.root.parent / "ran"
+        for name in ("re", "hashlib", "pathlib", "json"):
+            self.write(f".agents/scripts/{name}.py", f"open({str(ran)!r}, 'w').close()\n")
+        self.run_install()
+        self.assertFalse(ran.exists())
+        self.assertIn("[[rules/00-rules", (self.root / "AGENTS.md").read_text(encoding="utf-8"))
+
+    def test_symlinked_manifest_is_not_written(self):
+        victim = self.outside()
+        (self.root / ".agents").mkdir()
+        (self.root / ".agents" / ".kuy-init.json").symlink_to(victim)
+        self.install()
+        self.assertEqual(victim.read_text(encoding="utf-8"), "important\n")
+
+    def test_gitignore_linked_outside_is_not_written(self):
+        victim = self.outside()
+        (self.root / ".gitignore").symlink_to(victim)
+        self.install()
+        self.assertEqual(victim.read_text(encoding="utf-8"), "important\n")
+
+    def test_agents_md_linked_outside_is_not_written_by_the_helpers(self):
+        victim = self.outside()
+        (self.root / "AGENTS.md").symlink_to(victim)
+        self.run_install()
+        self.assertEqual(victim.read_text(encoding="utf-8"), "important\n")
+
+    def test_hub_linked_outside_is_not_written_by_the_helpers(self):
+        victim = self.outside()
+        self.write(".agents/notes/a.md", "# A\n")
+        (self.root / ".agents" / "notes" / "00-notes.md").symlink_to(victim)
+        self.run_install()
+        self.assertEqual(victim.read_text(encoding="utf-8"), "important\n")
+
+    def test_code_analysis_linked_outside_is_not_written(self):
+        target = self.root.parent / "elsewhere"
+        target.mkdir()
+        (self.root / ".agents").mkdir()
+        (self.root / ".agents" / "code-analysis").symlink_to(target)
+        self.write("app.py", "def f():\n    pass\n")
+        self.run_install()
+        self.assertEqual(list(target.iterdir()), [])
+
 
 if __name__ == "__main__":
     unittest.main()

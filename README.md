@@ -88,11 +88,11 @@ Prefer: publish a payment event and let sales order decide
 ## Wikilinks
 
 Every `.md` under `.agents/` must be reachable from its folder hub, and hubs from `AGENTS.md`.
-`python3 .agents/scripts/wikilinks.py` regenerates the hubs; `--check` exits 1 when anything is orphaned or stale.
+`python3 -I .agents/scripts/wikilinks.py` regenerates the hubs; `--check` exits 1 when anything is orphaned or stale.
 
 ## Code analysis
 
-`python3 .agents/scripts/code-index.py` writes one line per function, method, class, type, enum and constant:
+`python3 -I .agents/scripts/code-index.py` writes one line per function, method, class, type, enum and constant:
 `name | kind | path:line | signature | doc`, split per directory, incremental by file hash.
 Search it with `grep -n -i "<name>" .agents/code-analysis/*.md`. Python is parsed exactly; TypeScript/JavaScript, PHP, Go,
 Java, Kotlin, C#, Rust, Ruby and Swift use best-effort patterns. When graphify is installed with a graph, the index is

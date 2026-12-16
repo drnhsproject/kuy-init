@@ -239,8 +239,8 @@ This project keeps its agent rules in `.agents/`. They are the reference for dev
 
 - Read [[rules/00-rules|the rules index]] first, then only the rules that match the task. The rules listed there are binding for code-writing and review work.
 - Find code through the generated symbol index before reading files: `grep -n -i "<name>" .agents/code-analysis/*.md` ([[code-analysis/INDEX|code-analysis index]]). If graphify is installed, prefer `graphify query "<question>"`.
-- Every Markdown document under `.agents/` must be wikilinked from its folder hub ([[rules/14-wikilinks]]). After adding or moving documents run `python3 .agents/scripts/wikilinks.py`.
-- After changing code run `python3 .agents/scripts/code-index.py` to refresh the symbol index.
+- Every Markdown document under `.agents/` must be wikilinked from its folder hub ([[rules/14-wikilinks]]). After adding or moving documents run `python3 -I .agents/scripts/wikilinks.py`.
+- After changing code run `python3 -I .agents/scripts/code-index.py` to refresh the symbol index.
 - Search long logs with `grep`, never read them whole. When a rule must be broken, follow [[rules/09-exceptions-override]].
 {BLOCK_END}
 """
@@ -273,6 +273,13 @@ class Installer:
             return True
         except ValueError:
             return False
+
+    def refuse_link(self, path: Path, label: str) -> bool:
+        """True when writing to path would follow a symlink out of the project."""
+        if not path.is_symlink() or self.inside_root(path):
+            return False
+        self.report["notes"].append(f"{label} is a symlink that leaves the project: not written")
+        return True
 
     def put(self, rel: str, content: str) -> None:
         path = self.agents / rel
@@ -344,6 +351,8 @@ class Installer:
             path = (self.root / target.strip()) if not Path(target.strip()).is_absolute() else Path(target.strip())
         else:
             path = self.root / ".gitignore"
+        if self.refuse_link(path, path.name):
+            return
         existing = ""
         if path.is_file():
             with open(path, encoding="utf-8", newline="") as handle:
@@ -368,19 +377,48 @@ class Installer:
                 handle.write(existing + sep + eol + "# agent rules (kuy-init)" + eol + eol.join(add) + eol)
 
     def save_manifest(self) -> None:
-        if not self.dry:
+        if not self.dry and not self.refuse_link(self.agents / MANIFEST, f".agents/{MANIFEST}"):
             self.agents.mkdir(parents=True, exist_ok=True)
             (self.agents / MANIFEST).write_text(json.dumps(self.manifest, indent=1, sort_keys=True), encoding="utf-8")
 
 
+def links_leaving(root: Path) -> list[str]:
+    """Symlinks the helpers would write through to a place outside the project."""
+    agents = root / ".agents"
+    found = []
+    for path in [agents, root / "AGENTS.md", *agents.rglob("*")]:
+        if not path.is_symlink() or path.resolve().is_relative_to(root):
+            continue
+        written = path == agents or path.suffix == ".md" or "code-analysis" in path.relative_to(root).parts
+        if written:
+            found.append(path.relative_to(root).as_posix())
+    return found
+
+
 def run_helpers(root: Path, mode: str, report: dict) -> None:
-    scripts = root / ".agents" / "scripts"
+    """Run the installed helpers, but never code or write targets that the project chose."""
+    links = links_leaving(root)
+    if links:
+        report["notes"].append(f"helpers not run: {', '.join(links)} leaves the project through a symlink")
+        return
+
+    def run(name: str, *flags: str) -> subprocess.CompletedProcess | None:
+        path = root / ".agents" / "scripts" / name
+        bundled = (SKILL / "scripts" / name).read_text(encoding="utf-8")
+        if not (path.is_file() and path.resolve().is_relative_to(root)
+                and path.read_text(encoding="utf-8", errors="replace") == bundled):
+            report["notes"].append(f".agents/scripts/{name} differs from the skill's copy: not run, review it first")
+            return None
+        # -I keeps the script's folder off sys.path, so a planted module there is never imported
+        return subprocess.run([sys.executable, "-I", str(path), *flags], capture_output=True, text=True, cwd=root)
+
     if mode != "skip":
-        cmd = [sys.executable, str(scripts / "code-index.py")] + (["--force"] if mode == "force" else [])
-        proc = subprocess.run(cmd, capture_output=True, text=True, cwd=root)
-        report["notes"].append("code-index: " + (proc.stdout.strip() or proc.stderr.strip()))
-    proc = subprocess.run([sys.executable, str(scripts / "wikilinks.py")], capture_output=True, text=True, cwd=root)
-    report["notes"].append("wikilinks: " + (f"{len(proc.stdout.split())} hub(s) written" if proc.returncode == 0 else proc.stderr.strip()))
+        proc = run("code-index.py", *(["--force"] if mode == "force" else []))
+        if proc:
+            report["notes"].append("code-index: " + (proc.stdout.strip() or proc.stderr.strip()))
+    proc = run("wikilinks.py")
+    if proc:
+        report["notes"].append("wikilinks: " + (f"{len(proc.stdout.split())} hub(s) written" if proc.returncode == 0 else proc.stderr.strip()))
 
 
 def install(args) -> dict:

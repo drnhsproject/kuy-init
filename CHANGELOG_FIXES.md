@@ -1,5 +1,19 @@
 # Changelog Fixes
 
+### Fix #6 — Installer menjalankan script milik project dan menulis lewat symlink ke luar project
+
+| | |
+|---|---|
+| Tanggal | 2026-12-16 |
+| File | `skills/kuy-init/scripts/kuy-init.py`, `SKILL.md`, rules 13/14, `README.md`, `evals/test_install.py` |
+| Masalah | Repo yang tidak dipercaya bisa menjalankan Python saat `install`, dan menimpa file di luar project lewat symlink. Ditemukan audit Socket di skills.sh. |
+| Akar | `put` mempertahankan file yang sudah ada, lalu `run_helpers` tetap menjalankannya. Cek symlink hanya ada di `put` dan `agents_md`. |
+| Fix | Hanya salinan yang sama dengan bawaan skill yang dijalankan, dengan `-I`. Target tulis berupa symlink ke luar project dilewati. |
+| Verifikasi | 7 test baru gagal sebelum perbaikan, lalu 52 test lulus. 4 reproduksi: sebelum True, sesudah False. |
+| Pelajaran | "Dipertahankan karena bukan milik kita" berarti juga "tidak boleh dijalankan". |
+| Log Keyword | Socket, gptSecurity, symlink, run_helpers |
+| Deploy | BELUM DIRILIS |
+
 ### Fix #5 — `--domain` panjang memunculkan traceback; carrier tanpa prefix memblokir jalan ulang
 
 | | |

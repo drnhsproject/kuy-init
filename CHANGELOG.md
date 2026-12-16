@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Security: `install` no longer runs a helper script in `.agents/scripts/` that differs from the skill's own copy, including one you edited. It is reported in `notes`.
+- Security: helpers run with `python3 -I`, so a module planted next to them is not imported.
+- Security: a symlink that leaves the project is not written through (manifest, `.gitignore`, `AGENTS.md`, documents, code analysis).
+
 ## 0.3.0
 
 - New option `install --domain=<name> [--prefix=BC]` writes the rule carrier `.agents/rules/domain-<name>.md`. A normal install does not change. (KUYINIT-FEAT-CARRIER-001)

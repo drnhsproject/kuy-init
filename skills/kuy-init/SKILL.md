@@ -120,11 +120,14 @@ Run, in this order (each prints a JSON report):
    ownership, language, rules or policy. Every gap stays `[NEEDS CLARIFICATION: <question>]`.
 3. Write a real rule as `## <PREFIX>-001 — <title>` outside a code fence, and only for a statement the user made.
    A policy that only a person may decide gets `Authority: human`.
-4. Run `python3 .agents/scripts/wikilinks.py` after filling it. A carrier the user or you edited is kept on a re-run.
+4. Run `python3 -I .agents/scripts/wikilinks.py` after filling it. A carrier the user or you edited is kept on a re-run.
 
 ## Step 5 — Verify
 
-- `python3 .agents/scripts/wikilinks.py --check` exits 0.
+A helper script in the project can be someone else's code. When `notes` says a helper was not run, do not run
+it either: show the user the file and let them decide. Always run helpers with `python3 -I`.
+
+- `python3 -I .agents/scripts/wikilinks.py --check` exits 0.
 - `.agents/code-analysis/INDEX.md` exists (or the report says it was skipped for graphify) and a spot check of three
   symbols with `grep -n` matches the source lines.
 - `AGENTS.md` still contains all of its previous text.
