@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.1
 
 - Security: `install` no longer runs a helper script in `.agents/scripts/` that differs from the skill's own copy, including one you edited. It is reported in `notes`.
 - Security: helpers run with `python3 -I`, so a module planted next to them is not imported.

@@ -12,7 +12,7 @@
 | Verifikasi | 7 test baru gagal sebelum perbaikan, lalu 52 test lulus. 4 reproduksi: sebelum True, sesudah False. |
 | Pelajaran | "Dipertahankan karena bukan milik kita" berarti juga "tidak boleh dijalankan". |
 | Log Keyword | Socket, gptSecurity, symlink, run_helpers |
-| Deploy | BELUM DIRILIS |
+| Deploy | ✅ LIVE 2026-12-16: rilis 0.3.1 (tag `v0.3.1`), 52 test lulus. |
 
 ### Fix #5 — `--domain` panjang memunculkan traceback; carrier tanpa prefix memblokir jalan ulang
 
