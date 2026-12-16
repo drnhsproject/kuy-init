@@ -16,6 +16,8 @@ It is a plain `SKILL.md` folder (plus scripts that need only Python 3), so it wo
 /kuy-init --local                 ignore via .git/info/exclude instead of .gitignore
 /kuy-init --code-analysis=auto|force|skip
 /kuy-init --full-standard         existing project: also install the bundled stack and style rules
+/kuy-init --domain=<name>         also write the rule carrier of one domain
+/kuy-init --domain=<name> --prefix=ORD    rule ID prefix, 2 to 6 capitals or digits (default BC)
 ```
 
 ## Install
@@ -69,6 +71,19 @@ you edited (a hash manifest in `.agents/.kuy-init.json` tells it apart).
 
 It never changes your source, configs or lockfiles, and never commits or deletes. Because `.agents/` is ignored by
 default, teammates do not receive the rules unless they run the skill too or you remove the lines from `.gitignore`.
+
+## Domain carrier
+
+`/kuy-init --domain=sales-order --prefix=ORD` writes `.agents/rules/domain-sales-order.md`: who decides, the domain's
+language, what it owns, what it must never do, and what is still open. It is written only on request. The agent fills it
+from your statements only; every gap stays `[NEEDS CLARIFICATION: …]`. A filled rule looks like this:
+
+```markdown
+## ORD-001 — Only the sales order domain changes an order's status
+Severity: HIGH
+Forbidden: update the order status from billing
+Prefer: publish a payment event and let sales order decide
+```
 
 ## Wikilinks
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- New option `install --domain=<name> [--prefix=BC]` writes the rule carrier `.agents/rules/domain-<name>.md`. A normal install does not change. (KUYINIT-FEAT-CARRIER-001)
+
 ## 0.2.1
 
 - `.agents/` is no longer ignored when it holds files kuy-init did not make, such as a project's own skills.

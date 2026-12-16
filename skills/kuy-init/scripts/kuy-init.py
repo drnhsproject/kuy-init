@@ -4,7 +4,7 @@
   kuy-init.py detect [--root DIR]
       Print JSON: greenfield/brownfield, stack, layout, legacy-convention files, graphify state.
   kuy-init.py install [--root DIR] [--source bundled|DIR] [--only meta|NN,NN] [--dry-run] [--local] [--no-ignore]
-                      [--full-standard] [--code-analysis auto|force|skip]
+                      [--full-standard] [--code-analysis auto|force|skip] [--domain NAME [--prefix BC]]
       Copy rule files from SOURCE into .agents/rules/, the helper scripts into .agents/scripts/,
       write the managed block of AGENTS.md, ignore .agents/ and AGENTS.md in git, then run the
       wikilink and code-index scripts. Never overwrites a file the user edited (hash manifest in
@@ -13,6 +13,7 @@
       `--source bundled`, which only fills in rule files that are still missing.
       On an existing project, `--source bundled` without `--only` installs the process rules only;
       `--full-standard` installs the whole bundled standard.
+      `--domain` also writes the carrier .agents/rules/domain-<name>.md for that domain's rules.
 
 Standard library only. Prints a JSON report.
 """
@@ -28,6 +29,7 @@ from pathlib import Path
 
 SKILL = Path(__file__).resolve().parents[1]
 BUNDLED_RULES = SKILL / "assets" / "rules"
+CARRIER = SKILL / "assets" / "templates" / "domain-carrier.md"
 SCRIPTS = ["wikilinks.py", "code-index.py"]
 META_RULES = ["08", "09", "11", "13", "14"]  # process rules that never conflict with a legacy stack or style
 MANIFEST = ".kuy-init.json"
@@ -175,6 +177,45 @@ def detect(root: Path) -> dict:
         "graphify_installed": graph_bin,
         "graphify_graph": (root / "graphify-out" / "graph.json").is_file(),
     }
+
+
+def claimed_prefixes(text: str) -> set[str]:
+    """Rule ID prefixes a rule file uses or has reserved; fenced examples do not count."""
+    found: set[str] = set()
+    fence = ""
+    for line in text.splitlines():
+        mark = re.match(r"\s*(`{3,}|~{3,})", line)
+        if fence:
+            if mark and mark.group(1).startswith(fence) and line.strip() == mark.group(1):
+                fence = ""
+        elif mark:
+            fence = mark.group(1)
+        else:
+            used = re.match(r"(?:##\s+([A-Z0-9]{2,6})-\d{3}\s+—|Rule prefix:\s*([A-Z0-9]{2,6})\s*$)", line)
+            if used:
+                found.add(used.group(1) or used.group(2))
+    return found
+
+
+def carrier_text(root: Path, source: Path, name: str, prefix: str | None) -> str:
+    """Render the carrier of one domain; exits before anything is written when the request is invalid."""
+    if not re.fullmatch(r"[a-z0-9-]+", name):
+        sys.exit(f"--domain must use only a-z, 0-9 and '-': {name!r}")
+    target = root / ".agents" / "rules" / f"domain-{name}.md"
+    unclaimed = False  # an existing file without a prefix is the user's: it is kept, so it takes none
+    if prefix is None:  # a re-run keeps the prefix the carrier already has
+        own = claimed_prefixes(target.read_text(encoding="utf-8-sig", errors="replace")) if target.is_file() else set()
+        unclaimed = target.is_file() and not own
+        prefix = min(own) if own else "BC"
+    if not re.fullmatch(r"[A-Z0-9]{2,6}", prefix):
+        sys.exit(f"--prefix must be 2 to 6 capitals or digits: {prefix!r}")
+    others = [] if unclaimed else [*sorted((root / ".agents" / "rules").rglob("*.md")), *sorted(source.glob("*.md"))]
+    for path in others:
+        if path == target or not path.is_file():
+            continue
+        if prefix in claimed_prefixes(path.read_text(encoding="utf-8-sig", errors="replace")):
+            sys.exit(f"prefix {prefix} is already used by {path}: choose another with --prefix")
+    return CARRIER.read_text(encoding="utf-8").replace("{{DOMAIN}}", name).replace("{{PREFIX}}", prefix)
 
 
 def layout_text(info: dict) -> str:
@@ -352,6 +393,13 @@ def install(args) -> dict:
     source = BUNDLED_RULES if args.source == "bundled" else Path(args.source).resolve()
     if not source.is_dir():
         sys.exit(f"source folder not found: {source}")
+    if args.prefix is not None and args.domain is None:
+        sys.exit("--prefix needs --domain")
+    if args.domain is not None and len(args.domain) > 64:  # checked before any path holds the name
+        sys.exit(f"--domain is longer than 64 characters: {len(args.domain)}")
+    if args.domain is not None and (source / f"domain-{args.domain}.md").exists():
+        sys.exit(f"the source folder already holds domain-{args.domain}.md: install it without --domain")
+    carrier = None if args.domain is None else carrier_text(root, source, args.domain, args.prefix)
     only = {n for n in (META_RULES if args.only == "meta" else args.only.split(",")) if n} or None if args.only else None
     # rules an earlier run installed from the bundled template are still refreshed under the limit
     bundled = set(inst.manifest.get("bundled", []))
@@ -360,6 +408,7 @@ def install(args) -> dict:
         only, refresh = set(META_RULES), bundled
         inst.report["notes"].append(f"existing project: bundled standard limited to rules {', '.join(META_RULES)}; "
                                     "use --full-standard to install all of it")
+    carriers = set(inst.manifest.get("carriers", []))
     for rule in sorted(source.glob("*.md")):
         key = f".agents/rules/{rule.name}"
         if only and rule.name[:2] not in only and not (key in refresh and (root / key).exists()):
@@ -377,11 +426,23 @@ def install(args) -> dict:
             inst.report["kept_user_edited"].append(key)
             continue
         inst.put(f"rules/{rule.name}", text)
+        if key not in inst.report["kept_user_edited"]:
+            carriers.discard(key)  # the source now owns this file, a later --domain must not replace it
         if args.source != "bundled":
             bundled.discard(key)
         elif key not in inst.report["kept_user_edited"]:
             bundled.add(key)
     inst.manifest["bundled"] = sorted(bundled)
+    if carrier is not None:
+        rel = f"rules/domain-{args.domain}.md"
+        key, target = f".agents/{rel}", inst.agents / rel
+        # the manifest also lists drafted rules: the blank template may only replace a carrier it wrote itself
+        if target.exists() and key not in carriers:
+            inst.report["kept_user_edited"].append(key)
+        else:
+            inst.put(rel, carrier)
+            carriers.add(key)
+    inst.manifest["carriers"] = sorted(carriers)
     for name in SCRIPTS:
         inst.put(f"scripts/{name}", (SKILL / "scripts" / name).read_text(encoding="utf-8"))
     inst.agents_md()
@@ -405,6 +466,8 @@ def main() -> int:
     i.add_argument("--source", default="bundled")
     i.add_argument("--only", default="", help="'meta' or comma-separated rule numbers, e.g. 08,09 (default: all)")
     i.add_argument("--full-standard", action="store_true", help="existing project: install every bundled rule")
+    i.add_argument("--domain", help="also write the rule carrier of this domain, e.g. sales-order")
+    i.add_argument("--prefix", help="rule ID prefix of the carrier, 2 to 6 capitals or digits (default: BC)")
     i.add_argument("--dry-run", action="store_true")
     i.add_argument("--local", action="store_true")
     i.add_argument("--no-ignore", action="store_true")

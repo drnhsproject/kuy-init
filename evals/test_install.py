@@ -248,6 +248,103 @@ class InstallTest(unittest.TestCase):
         self.assertIn("AGENTS.md", self.ignored())
         self.assertFalse(any("AGENTS.md existed before" in n for n in report["notes"]))
 
+    def carrier(self, name="sales-order"):
+        return self.root / ".agents" / "rules" / f"domain-{name}.md"
+
+    def refused(self, *extra):
+        with self.assertRaises(subprocess.CalledProcessError) as raised:
+            self.install(*extra)
+        self.assertFalse((self.root / ".gitignore").exists())
+        self.assertFalse((self.root / "AGENTS.md").exists())
+        return raised.exception.stderr
+
+    def test_domain_writes_carrier(self):
+        self.install("--domain=sales-order", "--prefix=ORD")
+        text = self.carrier().read_text(encoding="utf-8")
+        self.assertIn("Rule prefix: ORD", text)
+        self.assertIn("## ORD-001", text)
+        self.assertNotIn("{{", text)
+
+    def test_no_flag_no_carrier(self):
+        self.install()
+        self.assertEqual(list((self.root / ".agents").rglob("domain-*.md")), [])
+
+    def test_edited_carrier_kept(self):
+        self.install("--domain=sales-order")
+        self.carrier().write_text("# Mine\n", encoding="utf-8")
+        report = self.install("--domain=sales-order")
+        self.assertEqual(self.carrier().read_text(encoding="utf-8"), "# Mine\n")
+        self.assertIn(".agents/rules/domain-sales-order.md", report["kept_user_edited"])
+
+    def test_rerun_without_prefix_keeps_the_chosen_one(self):
+        self.install("--domain=sales-order", "--prefix=ORD")
+        self.install("--domain=sales-order")
+        self.assertIn("Rule prefix: ORD", self.carrier().read_text(encoding="utf-8"))
+
+    def test_bad_name_refused(self):
+        for extra in (["--domain=../x"], ["--domain="], ["--domain=Sales"], ["--domain=a", "--prefix=b"],
+                      ["--domain=a", "--prefix=TOOLONG7"], ["--prefix=ORD"], ["--domain=" + "a" * 300]):
+            with self.subTest(extra=extra):
+                error = self.refused(*extra)
+                self.assertNotIn("Traceback", error)
+                self.assertFalse((self.root / ".agents").exists())
+
+    def test_taken_prefix_refused(self):
+        self.write(".agents/rules/mine.md", "## BC-001 \u2014 Existing\n")
+        self.refused("--domain=sales-order")
+        self.assertFalse(self.carrier().exists())
+
+    def test_prefix_of_an_unfilled_carrier_is_taken(self):
+        self.install("--domain=billing")
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.install("--domain=sales-order")
+        self.assertFalse(self.carrier().exists())
+
+    def test_fenced_example_does_not_take_a_prefix(self):
+        self.write(".agents/rules/mine.md", "```\n## BC-001 \u2014 Example\n```\n")
+        self.install("--domain=sales-order")
+        self.assertTrue(self.carrier().exists())
+
+    def test_drafted_domain_rule_is_never_replaced_by_the_template(self):
+        drafted = "## ORD-001 \u2014 Real drafted rule\n"
+        with tempfile.TemporaryDirectory() as draft:
+            Path(draft, "domain-sales-order.md").write_text(drafted, encoding="utf-8")
+            self.refused("--source", draft, "--domain=sales-order")
+            self.assertFalse((self.root / ".agents").exists())
+            self.install("--source", draft)
+        report = self.install("--domain=sales-order")
+        self.assertEqual(self.carrier().read_text(encoding="utf-8"), drafted)
+        self.assertIn(".agents/rules/domain-sales-order.md", report["kept_user_edited"])
+
+    def test_drafted_rule_over_a_carrier_stays(self):
+        self.install("--domain=sales-order")
+        with tempfile.TemporaryDirectory() as draft:
+            Path(draft, "domain-sales-order.md").write_text("# Drafted\n", encoding="utf-8")
+            self.install("--source", draft)
+        self.install("--domain=sales-order")
+        self.assertEqual(self.carrier().read_text(encoding="utf-8"), "# Drafted\n")
+
+    def test_same_name_in_a_subfolder_takes_its_prefix(self):
+        self.write(".agents/rules/sub/domain-sales-order.md", "## BC-001 \u2014 Existing\n")
+        self.refused("--domain=sales-order")
+
+    def test_prefix_in_a_file_with_a_bom_is_taken(self):
+        self.write(".agents/rules/mine.md", "\ufeff## BC-001 \u2014 Existing\n")
+        self.refused("--domain=sales-order")
+
+    def test_folder_named_like_a_rule_is_skipped(self):
+        (self.root / ".agents" / "rules" / "n.md").mkdir(parents=True)
+        self.install("--domain=sales-order")
+        self.assertTrue(self.carrier().is_file())
+
+    def test_edited_carrier_without_a_prefix_does_not_block_a_rerun(self):
+        self.install("--domain=sales-order")
+        self.carrier().write_text("# Mine\n", encoding="utf-8")
+        self.write(".agents/rules/other.md", "## BC-001 \u2014 Existing\n")
+        report = self.install("--domain=sales-order")
+        self.assertEqual(self.carrier().read_text(encoding="utf-8"), "# Mine\n")
+        self.assertIn(".agents/rules/domain-sales-order.md", report["kept_user_edited"])
+
 
 if __name__ == "__main__":
     unittest.main()

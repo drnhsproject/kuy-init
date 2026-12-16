@@ -50,6 +50,8 @@ explaining the result. Scripts live next to this file in `scripts/`; below, `$K`
 /kuy-init --code-analysis=auto|force|skip    default auto: skipped when graphify and its graph exist
 /kuy-init --no-ignore             do not touch git ignore files
 /kuy-init --full-standard         existing project: also install the bundled stack and style rules
+/kuy-init --domain=<name>         also write the rule carrier of one domain (on request only)
+/kuy-init --domain=<name> --prefix=ORD    rule ID prefix, 2 to 6 capitals or digits (default BC)
 ```
 
 ## Step 1 — Detect
@@ -107,6 +109,18 @@ Run, in this order (each prints a JSON report):
 3. Add `--local`, `--no-ignore`, `--code-analysis=...` to either call as chosen. The scripts copy the helper scripts to
    `.agents/scripts/`, write the `AGENTS.md` block, ignore `.agents/` and `AGENTS.md` (skipping anything git already
    tracks, `.agents/` when it holds files kuy-init did not make, and an `AGENTS.md` that existed before, and saying so), then run the wikilink and code-index scripts.
+
+## Domain carrier (`--domain` only)
+
+`$K install --domain=<name> [--prefix=ORD]` writes `.agents/rules/domain-<name>.md`. The name uses only a-z,
+0-9 and `-`. A prefix that another rule file uses is refused. Without `--domain`, do not create a carrier.
+
+1. Preview first: show the path, the prefix, and the text you will fill in (`--dry-run` lists the files).
+2. After the user agrees, install, then fill the carrier **only from what the user states**. Never invent
+   ownership, language, rules or policy. Every gap stays `[NEEDS CLARIFICATION: <question>]`.
+3. Write a real rule as `## <PREFIX>-001 — <title>` outside a code fence, and only for a statement the user made.
+   A policy that only a person may decide gets `Authority: human`.
+4. Run `python3 .agents/scripts/wikilinks.py` after filling it. A carrier the user or you edited is kept on a re-run.
 
 ## Step 5 — Verify
 

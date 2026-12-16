@@ -1,5 +1,33 @@
 # Changelog Fixes
 
+### Fix #5 — `--domain` panjang memunculkan traceback; carrier tanpa prefix memblokir jalan ulang
+
+| | |
+|---|---|
+| Tanggal | 2026-12-16 |
+| File | `skills/kuy-init/scripts/kuy-init.py`, `evals/test_install.py` |
+| Masalah | `--domain` 300 karakter berakhir `OSError: File name too long`. Carrier editan tanpa prefix membuat jalan ulang ditolak bila `BC` dipakai file lain. |
+| Akar | Panjang nama tidak dicek. Cek prefix tetap jalan walau carrier akan dipertahankan. |
+| Fix | Batas 64 karakter. File yang sudah ada tanpa prefix tidak ikut cek prefix. |
+| Verifikasi | Test gagal sebelum perbaikan, lalu 45 test lulus. Diverifikasi ulang QA; belum dirilis. |
+| Pelajaran | Validasi karakter tidak cukup untuk nama file. |
+| Log Keyword | KUYINIT-FEAT-CARRIER-001, QA-1, QA-2 |
+| Deploy | BELUM DIRILIS |
+
+### Fix #4 — `--domain` menimpa rule buatan user: manifest tidak membedakan asal file
+
+| | |
+|---|---|
+| Tanggal | 2026-12-16 |
+| File | `skills/kuy-init/scripts/kuy-init.py`, `evals/test_install.py` |
+| Masalah | `domain-<name>.md` yang dipasang lewat `--source` ditimpa template kosong. File ber-BOM menyembunyikan prefix yang sudah dipakai. Folder `*.md` memunculkan traceback. |
+| Akar | `Installer.put` menganggap semua file di manifest boleh diperbarui, termasuk rule buatan user (kembaran Fix #1). |
+| Fix | Manifest mencatat `carriers`; template hanya boleh menimpa carrier buatannya sendiri. Baca dengan `utf-8-sig`, lewati yang bukan file. |
+| Verifikasi | 5 test baru: gagal sebelum perbaikan, lalu 44 test lulus. Belum dirilis. |
+| Pelajaran | "Ada di manifest" tidak sama dengan "berasal dari template". |
+| Log Keyword | KUYINIT-FEAT-CARRIER-001, carrier, kept_user_edited |
+| Deploy | BELUM DIRILIS |
+
 ### Fix #3 — Skill bawaan project ikut di-ignore
 
 | | |
