@@ -489,8 +489,13 @@ def install(args) -> dict:
         sys.exit(f"--domain is longer than 64 characters: {len(args.domain)}")
     if args.domain is not None and (source / f"domain-{args.domain}.md").exists():
         sys.exit(f"the source folder already holds domain-{args.domain}.md: install it without --domain")
-    carrier = None if args.domain is None else carrier_text(root, source, args.domain, args.prefix)
     only = {n for n in (META_RULES if args.only == "meta" else args.only.split(",")) if n} or None if args.only else None
+    if args.only and args.only != "meta":
+        known = {p.name[:2] for p in source.glob("[0-9][0-9]-*.md")}
+        unknown = [n for n in args.only.split(",") if n and n not in known]
+        if unknown:
+            sys.exit(f"--only takes 'meta' or two-digit rule numbers found in the source, not: {args.only!r}")
+    carrier = None if args.domain is None else carrier_text(root, source, args.domain, args.prefix)
     # rules an earlier run installed from the bundled template are still refreshed under the limit
     bundled = set(inst.manifest.get("bundled", []))
     refresh: set[str] = set()

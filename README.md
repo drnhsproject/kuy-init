@@ -38,7 +38,7 @@ cp -R kuy-init/skills/kuy-init ~/.claude/skills/
 cp -R kuy-init/skills/kuy-init <your-project>/.claude/skills/
 ```
 
-Requirements: Python 3 and git. Restart the agent session after installing, then run `/kuy-init` inside the project you want to prepare.
+Requirements: Python 3.9 or newer and git. Restart the agent session after installing, then run `/kuy-init` inside the project you want to prepare.
 
 ## What happens when you run it
 

@@ -34,7 +34,7 @@ SKIP_DIRS = {".git", "node_modules", "dist", "vendor", "__pycache__", ".venv", "
              ".next", ".nuxt", ".cache", ".idea", ".vscode", "obj"}
 # often build output, but also ordinary source folder names: git's ignore rules decide; without git, root only
 ROOT_OUTPUT_DIRS = {"build", "out", "target", "coverage", "storage", "bin"}
-LAYOUT = 2  # bump when group or file naming changes, so an old index is rewritten
+LAYOUT = 3  # bump when parsing or naming changes, so every file is read again
 WIDE_ROOTS = {"src", "app", "lib", "packages", "apps", "internal", "cmd", "pkg", "services", "modules"}
 
 LANG = {".py": "python", ".ts": "ts", ".tsx": "ts", ".js": "ts", ".jsx": "ts", ".mjs": "ts", ".cjs": "ts",
@@ -107,12 +107,13 @@ def clip(text: str, size: int) -> str:
     return text if len(text) <= size else text[: size - 1] + "…"
 
 
-def py_symbols(source: str) -> list[tuple]:
+def py_symbols(source: str) -> list[tuple] | None:
+    """Symbols of a Python file, or None when it cannot be parsed."""
     try:
         tree = ast.parse(source)
-    except SyntaxError:
-        return []
-    found = []
+    except (SyntaxError, ValueError):
+        return None
+    found, assigned = [], set()
 
     def sig(node) -> str:
         try:
@@ -138,9 +139,15 @@ def py_symbols(source: str) -> list[tuple]:
             elif not prefix and isinstance(node, (ast.Assign, ast.AnnAssign)):
                 targets = node.targets if isinstance(node, ast.Assign) else [node.target]
                 for target in targets:
-                    if isinstance(target, ast.Name):
+                    if isinstance(target, ast.Name) and target.id not in assigned:
+                        assigned.add(target.id)  # both branches of `try` or `if` may assign it
                         kind = "const" if target.id.isupper() else "var"
                         found.append((target.id, kind, node.lineno, "", ""))
+            else:  # `if`, `try`, `with`, loops and `match` hold definitions of the same scope
+                for field in ("body", "handlers", "orelse", "finalbody", "cases"):
+                    inner = getattr(node, field, None)
+                    if isinstance(inner, list):
+                        walk(inner, prefix)
 
     walk(tree.body)
     return found
@@ -200,9 +207,9 @@ def regex_symbols(language: str, source: str) -> list[tuple]:
     return found
 
 
-def parse(path: Path, data: bytes) -> list[tuple]:
+def parse(path: Path, data: bytes) -> list[tuple] | None:
     language = LANG[path.suffix.lower()]
-    source = data.decode("utf-8", errors="replace")
+    source = data.decode("utf-8-sig", errors="replace")
     return py_symbols(source) if language == "python" else regex_symbols(language, source)
 
 
@@ -279,6 +286,8 @@ def main() -> int:
         except ValueError:
             cache = {}
     entries = cache.get("files", {})
+    if cache.get("layout") != LAYOUT:
+        entries, scope = {}, None  # an older index: read everything again
     files = list_files(scope)
     live = set(files)
     parsed, cache_dirty, render_dirty = 0, False, False
@@ -298,8 +307,11 @@ def main() -> int:
         if known and known.get("hash") == digest:
             known["mtime"], known["size"] = stat.st_mtime_ns, stat.st_size
             continue
+        symbols = parse(path, data)
         entries[name] = {"hash": digest, "mtime": stat.st_mtime_ns, "size": stat.st_size,
-                         "symbols": [list(sym) for sym in parse(path, data)]}
+                         "symbols": [list(sym) for sym in symbols or []]}
+        if symbols is None:
+            entries[name]["failed"] = True
         parsed += 1
         render_dirty = True
     for name in list(entries):
@@ -385,6 +397,9 @@ def main() -> int:
     best = [l for l in languages if l in BEST_EFFORT]
     if best:
         index.append(f"Best-effort (pattern based, may miss unusual syntax): {', '.join(best)}. Python is parsed exactly.")
+    failed = sorted(n for n, e in entries.items() if e.get("failed"))
+    if failed:
+        index.append("Not parsed (syntax error): " + ", ".join(f"`{n}`" for n in failed))
     index += ["", "Kinds: fn, method, class, iface, type, enum, struct, trait, mod, const, var.", "", "## Groups", ""]
     index += [f"- [[code-analysis/{fname[:-3]}|{key}/]]: {nfiles} files, {nsyms} symbols"
               for key, nfiles, nsyms, fname in rows]
@@ -395,7 +410,8 @@ def main() -> int:
     cache = {"files": entries, "layout": LAYOUT, "outputs": sorted(written)}
     write_if_changed(CACHE, json.dumps(cache, separators=(",", ":"), sort_keys=True))
     print(f"parsed {parsed} changed file(s), {len(by_file)} with symbols, {sum(r[2] for r in rows)} symbols; "
-          f"{len(changed)} index file(s) updated")
+          f"{len(changed)} index file(s) updated"
+          + (f"; not parsed (syntax error): {', '.join(failed)}" if failed else ""))
     return 0
 
 

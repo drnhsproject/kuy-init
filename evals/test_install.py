@@ -573,5 +573,64 @@ class ReviewFindingTest(unittest.TestCase):
         self.assertEqual(self.dangling(), [])
 
 
+class PythonIndexTest(unittest.TestCase):
+    setUp = InstallTest.setUp
+    write = InstallTest.write
+    install = InstallTest.install
+    index = ReviewFindingTest.index
+    symbols = ReviewFindingTest.symbols
+
+    def test_definitions_inside_blocks_are_indexed(self):
+        self.write("a.py", "try:\n    def in_try():\n        pass\nexcept ImportError:\n    def in_except():\n        pass\n"
+                           "else:\n    def in_else():\n        pass\nfinally:\n    def in_finally():\n        pass\n"
+                           "if True:\n    def in_if():\n        pass\nwith open('x'):\n    def in_with():\n        pass\n"
+                           "def top():\n    def inner():\n        pass\n")
+        self.install()
+        self.assertEqual(self.symbols(), {"in_try", "in_except", "in_else", "in_finally", "in_if", "in_with", "top"})
+
+    def test_a_name_assigned_in_two_branches_is_listed_once(self):
+        self.write("a.py", "try:\n    LIMIT = 1\nexcept ImportError:\n    LIMIT = 2\n")
+        self.install()
+        rows = [l for text in self.index().values() for l in text.splitlines() if l.startswith("LIMIT | ")]
+        self.assertEqual(len(rows), 1)
+
+    def test_file_with_a_syntax_error_is_reported_until_fixed(self):
+        self.write("bad.py", "def broken(:\n")
+        self.write("ok.py", "def fine():\n    pass\n")
+        self.install()
+        self.assertIn("Not parsed (syntax error): `bad.py`", self.index()["INDEX.md"])
+        self.write("bad.py", "def mended():\n    pass\n")
+        self.assertNotIn("Not parsed", self.index()["INDEX.md"])
+        self.assertEqual(self.symbols(), {"fine", "mended"})
+
+    def test_file_with_a_byte_order_mark_is_parsed(self):
+        self.write("a.py", "\ufeffdef marked():\n    pass\n")
+        self.install()
+        self.assertEqual(self.symbols(), {"marked"})
+
+    def test_index_from_an_older_layout_is_parsed_again(self):
+        self.write("a.py", "def one():\n    pass\n")
+        self.install()
+        self.index()
+        cache = self.root / ".agents" / "code-analysis" / ".cache.json"
+        data = json.loads(cache.read_text(encoding="utf-8"))
+        data["layout"] = 2
+        data["files"]["a.py"]["symbols"] = []
+        cache.write_text(json.dumps(data), encoding="utf-8")
+        self.assertEqual(self.symbols(), {"one"})
+
+
+class OnlyOptionTest(unittest.TestCase):
+    setUp = InstallTest.setUp
+
+    def test_unknown_rule_number_is_refused_before_writing(self):
+        for value in ("8", "08,99", "abc"):
+            proc = subprocess.run([sys.executable, str(SCRIPT), "install", "--root", str(self.root), "--only", value],
+                                  capture_output=True, text=True)
+            self.assertNotEqual(proc.returncode, 0, value)
+            self.assertIn("--only", proc.stderr, value)
+            self.assertFalse((self.root / ".agents").exists(), value)
+
+
 if __name__ == "__main__":
     unittest.main()

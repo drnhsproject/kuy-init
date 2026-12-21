@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Fixed: the Python index includes definitions inside `try`, `if`, `with`, loops and `match`, and files saved with a byte order mark.
+- Fixed: a Python file with a syntax error is listed in `INDEX.md` instead of being left out silently.
+- Fixed: `--only` with a rule number that does not exist is now an error.
+- Tests run on GitHub Actions (Linux and macOS). Python 3.9 or newer is required.
+
 ## 0.3.4
 
 - Security: the manifest is no longer written outside the project when the `.agents/` folder itself is a symlink that leaves it. A dangling `.agents` link no longer ends in a traceback.
