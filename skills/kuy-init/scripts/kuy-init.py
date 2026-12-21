@@ -41,8 +41,9 @@ LICENSE_SUFFIXES = {"", ".mit", ".apache", ".bsd", ".gpl", ".lesser"} | DOC_SUFF
 AGENT_DIRS = {".claude", ".codex", ".cursor", ".gemini"}
 BLOCK_START, BLOCK_END = "<!-- kuy-init:start -->", "<!-- kuy-init:end -->"
 IGNORE_LINES = [".agents/", "AGENTS.md"]
-SKIP = {".git", "node_modules", "dist", "build", "out", "vendor", "target", "__pycache__", ".venv", "venv",
-        ".agents", "graphify-out", "coverage", ".next", ".idea", ".vscode"}
+SKIP = {".git", "node_modules", "dist", "vendor", "__pycache__", ".venv", "venv", ".agents", "graphify-out",
+        ".next", ".idea", ".vscode"}
+ROOT_OUTPUT_DIRS = {"build", "out", "target", "coverage"}  # without git, skipped at the root only
 SOURCE_EXT = {".py", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".vue", ".svelte", ".php", ".go", ".java", ".kt",
               ".rs", ".rb", ".cs", ".swift"}
 LEGACY_FILES = [".editorconfig", ".prettierrc", ".prettierrc.json", ".prettierrc.js", "eslint.config.js",
@@ -89,7 +90,8 @@ def project_files(root: Path) -> list[str]:
     if listed is not None and (listed or not (git(root, "rev-parse", "--show-prefix") or "").strip()):
         names = listed
     else:
-        names = [str(p.relative_to(root)) for p in root.rglob("*") if p.is_file()]
+        walked = (p.relative_to(root) for p in root.rglob("*") if p.is_file())
+        names = [str(p) for p in walked if not (len(p.parts) > 1 and p.parts[0] in ROOT_OUTPUT_DIRS)]
     return [n for n in names if not set(Path(n).parts[:-1]) & SKIP]
 
 
@@ -231,19 +233,34 @@ def stack_text(info: dict) -> str:
             "formatter/linter, test runner.")
 
 
-def managed_block() -> str:
-    return f"""{BLOCK_START}
+def relink(text: str, names: set[str]) -> str:
+    """Point `[[rules/NN-...]]` links at the file that holds rule NN; unlink a rule that is not there."""
+    def point(match: re.Match) -> str:
+        name, number, label = match.group(1), match.group(2), match.group(3) or ""
+        if number == "00" or name in names:  # 00 is the generated hub
+            return match.group(0)
+        same = sorted(n for n in names if n.startswith(number + "-"))
+        if same:
+            return f"[[rules/{same[0]}{label}]]"
+        return label[1:] or f"`rules/{name}`"
+    return re.sub(r"\[\[rules/((\d\d)-[a-z0-9-]+)(\|[^\]]*)?\]\]", point, text)
+
+
+def managed_block(names: set[str], indexed: bool) -> str:
+    index_link = " ([[code-analysis/INDEX|code-analysis index]])" if indexed else ""
+    text = f"""{BLOCK_START}
 ## Project rules (kuy-init)
 
 This project keeps its agent rules in `.agents/`. They are the reference for development; the user may edit them at any time.
 
 - Read [[rules/00-rules|the rules index]] first, then only the rules that match the task. The rules listed there are binding for code-writing and review work.
-- Find code through the generated symbol index before reading files: `grep -n -i "<name>" .agents/code-analysis/*.md` ([[code-analysis/INDEX|code-analysis index]]). If graphify is installed, prefer `graphify query "<question>"`.
+- Find code through the generated symbol index before reading files: `grep -n -i "<name>" .agents/code-analysis/*.md`{index_link}. If graphify is installed, prefer `graphify query "<question>"`.
 - Every Markdown document under `.agents/` must be wikilinked from its folder hub ([[rules/14-wikilinks]]). After adding or moving documents run `python3 -I .agents/scripts/wikilinks.py`.
 - After changing code run `python3 -I .agents/scripts/code-index.py` to refresh the symbol index.
 - Search long logs with `grep`, never read them whole. When a rule must be broken, follow [[rules/09-exceptions-override]].
 {BLOCK_END}
 """
+    return relink(text, names)
 
 
 def find_block(text: str, start: str, end: str) -> tuple[int, int] | None:
@@ -331,19 +348,19 @@ class Installer:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(content, encoding="utf-8")
 
-    def agents_md(self) -> None:
+    def agents_md(self, names: set[str], indexed: bool) -> None:
         path = self.root / "AGENTS.md"
         if not self.inside_root(path):
             self.report["notes"].append("AGENTS.md resolves outside the project (symlink?): skipped")
             return
         if not path.exists():
-            text = "# AGENTS.md\n\nOrchestrator for this project's agent rules and documents.\n\n" + managed_block()
+            text = "# AGENTS.md\n\nOrchestrator for this project's agent rules and documents.\n\n" + managed_block(names, indexed)
             self.report["created"].append("AGENTS.md")
         else:
             with open(path, encoding="utf-8", newline="") as handle:
                 old = handle.read()
             eol = "\r\n" if "\r\n" in old else "\n"
-            block = managed_block().replace("\n", eol)
+            block = managed_block(names, indexed).replace("\n", eol)
             try:
                 span = find_block(old, BLOCK_START, BLOCK_END)
             except ValueError:
@@ -477,15 +494,22 @@ def install(args) -> dict:
         inst.report["notes"].append(f"existing project: bundled standard limited to rules {', '.join(META_RULES)}; "
                                     "use --full-standard to install all of it")
     carriers = set(inst.manifest.get("carriers", []))
+    chosen: list[Path] = []
     for rule in sorted(source.glob("*.md")):
         key = f".agents/rules/{rule.name}"
         if only and rule.name[:2] not in only and not (key in refresh and (root / key).exists()):
             continue
-        text = rule.read_text(encoding="utf-8")
         if args.source == "bundled":
             clash = [p for p in (inst.agents / "rules").glob("*.md") if p.name[:2] == rule.name[:2] and p.name != rule.name]
             if clash:
                 continue  # a drafted rule with the same number already covers this topic
+        chosen.append(rule)
+    names = {p.stem for p in [*(inst.agents / "rules").glob("*.md"), *chosen]}
+    for rule in chosen:
+        key = f".agents/rules/{rule.name}"
+        text = rule.read_text(encoding="utf-8")
+        if args.source == "bundled":
+            text = relink(text, names)
             text = text.replace("{{STACK}}", stack_text(info)).replace("{{LAYOUT}}", layout_text(info))
         target = inst.agents / "rules" / rule.name
         # the bundled template only updates a rule it is known to have written: a drafted one may share its name
@@ -513,7 +537,10 @@ def install(args) -> dict:
     inst.manifest["carriers"] = sorted(carriers)
     for name in SCRIPTS:
         inst.put(f"scripts/{name}", (SKILL / "scripts" / name).read_text(encoding="utf-8"))
-    inst.agents_md()
+    graphed = info["graphify_installed"] and info["graphify_graph"]
+    indexed = args.code_analysis == "force" or (args.code_analysis == "auto" and not graphed) \
+        or (inst.agents / "code-analysis" / "INDEX.md").is_file()
+    inst.agents_md(names, indexed)
     if not args.no_ignore:
         inst.ignore(args.local, info, owned)
     inst.save_manifest()

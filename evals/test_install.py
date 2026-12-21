@@ -1,5 +1,6 @@
 """Installer tests: run kuy-init.py against temporary fixture projects."""
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -476,6 +477,87 @@ class MarkerAndSkillTest(unittest.TestCase):
         self.assertEqual(found, set(files))
         self.assertNotIn("[[skills/", self.read("AGENTS.md"))
         self.assertEqual(self.wikilinks("--check").returncode, 0)
+
+
+class ReviewFindingTest(unittest.TestCase):
+    setUp = InstallTest.setUp
+    write = InstallTest.write
+    install = InstallTest.install
+
+    def index(self):
+        script = self.root / ".agents" / "scripts" / "code-index.py"
+        subprocess.run([sys.executable, "-I", str(script), "--force"], check=True, capture_output=True)
+        folder = self.root / ".agents" / "code-analysis"
+        return {p.name: p.read_text(encoding="utf-8") for p in folder.glob("*.md")}
+
+    def symbols(self):
+        return {line.split(" | ")[0] for text in self.index().values() for line in text.splitlines() if " | fn | " in line}
+
+    def dangling(self):
+        docs = [self.root / "AGENTS.md", *(self.root / ".agents").rglob("*.md")]
+        return sorted({f"{d.name} -> {t}" for d in docs
+                       for t in re.findall(r"\[\[(rules/[^\]|#]+|code-analysis/[^\]|#]+)", d.read_text(encoding="utf-8"))
+                       if not (self.root / ".agents" / f"{t}.md").is_file()})
+
+    def test_source_folders_with_output_like_names_are_indexed(self):
+        for folder, name in (("src/storage", "a"), ("src/coverage", "b"), ("src/build", "c"), ("bin", "d")):
+            self.write(f"{folder}/x.py", f"def {name}():\n    pass\n")
+        self.write("node_modules/dep/x.py", "def dep():\n    pass\n")
+        self.write("dist/x.py", "def built():\n    pass\n")
+        self.write(".gitignore", "/out/\n")
+        self.write("out/x.py", "def ignored():\n    pass\n")
+        self.install()
+        self.assertEqual(self.symbols(), {"a", "b", "c", "d"})
+
+    def test_code_only_in_a_build_folder_is_an_existing_project(self):
+        self.write("src/build/x.py")
+        self.assertEqual(self.install()["mode"], "brownfield")
+
+    def big(self, rel, prefix):
+        self.write(rel, "".join(f"def {prefix}{i}():\n    pass\n" for i in range(200)))
+
+    def test_hyphenated_folder_is_split_by_its_subfolders(self):
+        self.big("my-app/api/x.py", "a")
+        self.big("my-app/web/x.py", "w")
+        self.install()
+        found = self.index()
+        self.assertEqual(sorted(found), ["INDEX.md", "my-app-api.md", "my-app-web.md"])
+        self.assertIn("# Symbols: my-app/api/\n", found["my-app-api.md"])
+
+    def test_folders_that_share_a_file_name_are_both_kept(self):
+        self.write("src/a-b/x.py", "def one():\n    pass\n")
+        self.write("src-a/b/x.py", "def two():\n    pass\n")
+        self.write("index/x.py", "def three():\n    pass\n")
+        self.install()
+        self.assertEqual(self.symbols(), {"one", "two", "three"})
+        self.assertNotIn("index.md", [name for name in self.index() if name != "INDEX.md"])
+
+    def test_index_from_an_older_layout_is_rewritten(self):
+        self.write("my-app/x.py", "def one():\n    pass\n")
+        self.install()
+        self.index()
+        cache = self.root / ".agents" / "code-analysis" / ".cache.json"
+        data = json.loads(cache.read_text(encoding="utf-8"))
+        data.pop("layout")
+        cache.write_text(json.dumps(data), encoding="utf-8")
+        page = self.root / ".agents" / "code-analysis" / "my-app.md"
+        page.write_text("old layout\n", encoding="utf-8")
+        self.assertIn("one", self.index()["my-app.md"])
+
+    def test_links_follow_the_drafted_file_names(self):
+        self.write("app.py")
+        with tempfile.TemporaryDirectory() as draft:
+            Path(draft, "01-stack.md").write_text("# Stack\n", encoding="utf-8")
+            Path(draft, "09-exceptions.md").write_text("# Exceptions\n", encoding="utf-8")
+            self.install("--source", draft)
+        self.install("--full-standard")
+        self.assertIn("[[rules/09-exceptions]]", (self.root / "AGENTS.md").read_text(encoding="utf-8"))
+        self.assertEqual(self.dangling(), [])
+
+    def test_missing_rules_are_not_linked(self):
+        self.write("app.py")
+        self.install("--only", "06")
+        self.assertEqual(self.dangling(), [])
 
 
 if __name__ == "__main__":

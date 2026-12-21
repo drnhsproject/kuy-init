@@ -1,5 +1,47 @@
 # Changelog Fixes
 
+### Fix #12 — Link ke rule putus bila nama file rule berbeda
+
+| | |
+|---|---|
+| Tanggal | 2026-12-21 |
+| File | `kuy-init.py`, `code-index.py` |
+| Masalah | `AGENTS.md` dan rule bawaan menunjuk nama tetap seperti `rules/09-exceptions-override`. |
+| Akar | Draft boleh memakai suffix apa pun, tetapi link ditulis mati. |
+| Fix | `relink` mengarahkan link ke file bernomor sama; rule yang tidak ada tidak di-link. |
+| Verifikasi | Test baru gagal sebelum perbaikan; sesudahnya 66 test lulus. |
+| Pelajaran | `wikilinks.py --check` tidak memeriksa link putus; test harus memeriksanya sendiri. |
+| Log Keyword | relink, managed_block, dangling |
+| Deploy | Belum dirilis. |
+
+### Fix #11 — Folder bertanda `-` dibaca sebagai dua folder di indeks
+
+| | |
+|---|---|
+| Tanggal | 2026-12-21 |
+| File | `code-index.py` |
+| Masalah | `my-app/` tampil sebagai `my/app/` dan subfoldernya tidak dipecah. |
+| Akar | `-` dipakai sebagai pemisah kedalaman sekaligus bagian nama folder. |
+| Fix | Kunci grup memakai `/`; nama file bentrok diberi `~2`; cache diberi versi `layout`. |
+| Verifikasi | Test baru gagal sebelum perbaikan; sesudahnya 66 test lulus. |
+| Pelajaran | Jangan memakai karakter yang sah di nama sebagai pemisah. |
+| Log Keyword | group_key, depth, layout |
+| Deploy | Belum dirilis. |
+
+### Fix #10 — Folder kode bernama `storage`, `build`, `bin` hilang dari indeks
+
+| | |
+|---|---|
+| Tanggal | 2026-12-21 |
+| File | `code-index.py`, `kuy-init.py` |
+| Masalah | `src/storage/` dan sejenisnya tidak diindeks, tanpa pemberitahuan. |
+| Akar | Nama folder output dilewati di kedalaman mana pun. |
+| Fix | Pada project git, aturan ignore yang menentukan; tanpa git hanya dilewati di root. `dist`, `vendor`, `obj` tetap dilewati. |
+| Verifikasi | Test baru gagal sebelum perbaikan; sesudahnya 66 test lulus. |
+| Pelajaran | Daftar skip berdasarkan nama mudah menelan modul bisnis. |
+| Log Keyword | SKIP_DIRS, ROOT_OUTPUT_DIRS |
+| Deploy | Belum dirilis. |
+
 ### Fix #9 — Hub `README.md` kehilangan isi bloknya di setiap run kedua
 
 | | |

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Fixed: source folders named `build`, `out`, `target`, `coverage`, `storage` or `bin` are indexed again. In a git project the ignore rules decide; without git they are skipped at the root only.
+- Fixed: folder names with `-` are no longer read as two folders in the code index. Folders that would share an index file name get a `~2` suffix.
+- Fixed: links in `AGENTS.md` and bundled rules follow the actual rule file names, and a rule that is not installed is not linked.
+
 ## 0.3.2
 
 - Fixed: text in `AGENTS.md` or a hub is no longer deleted when it mentions a block marker. A marker counts only on its own line outside a code fence; damaged markers leave the file untouched and are reported.

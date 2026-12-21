@@ -96,7 +96,7 @@ folder with a `SKILL.md`) are left alone.
 `python3 -I .agents/scripts/code-index.py` writes one line per function, method, class, type, enum and constant:
 `name | kind | path:line | signature | doc`, split per directory, incremental by file hash.
 Search it with `grep -n -i "<name>" .agents/code-analysis/*.md`. Python is parsed exactly; TypeScript/JavaScript, PHP, Go,
-Java, Kotlin, C#, Rust, Ruby and Swift use best-effort patterns. When graphify is installed with a graph, the index is
+Java, Kotlin, C#, Rust, Ruby and Swift use best-effort patterns. Files git ignores and dependency folders are not indexed. When graphify is installed with a graph, the index is
 skipped unless you pass `--force`.
 
 ## Tests
