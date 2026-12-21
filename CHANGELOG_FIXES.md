@@ -12,7 +12,7 @@
 | Verifikasi | Test gagal sebelum perbaikan; sesudahnya 59 test lulus. |
 | Pelajaran | Generator idempoten harus diuji minimal dua kali run. |
 | Log Keyword | already, block_lines, idempotent |
-| Deploy | Belum dirilis. |
+| Deploy | ✅ LIVE 2026-12-21: rilis 0.3.2 (tag `v0.3.2`), 59 test lulus. |
 
 ### Fix #8 — Folder skill di `.agents/` ikut diubah
 
@@ -26,7 +26,7 @@
 | Verifikasi | Test gagal sebelum perbaikan; sesudahnya 59 test lulus. |
 | Pelajaran | Fix #3 hanya menjaga ignore; penulisan juga harus dijaga. |
 | Log Keyword | skills, SKILL.md, in_skill |
-| Deploy | Belum dirilis. |
+| Deploy | ✅ LIVE 2026-12-21: rilis 0.3.2 (tag `v0.3.2`), 59 test lulus. |
 
 ### Fix #7 — Teks `AGENTS.md` terhapus bila menyebut marker blok
 
@@ -40,7 +40,7 @@
 | Verifikasi | Test gagal sebelum perbaikan; sesudahnya 59 test lulus. |
 | Pelajaran | Marker blok harus dicocokkan per baris, bukan per substring. |
 | Log Keyword | wikilink-index, kuy-init:start, find_block |
-| Deploy | Belum dirilis. |
+| Deploy | ✅ LIVE 2026-12-21: rilis 0.3.2 (tag `v0.3.2`), 59 test lulus. |
 
 ### Fix #6 — Installer menjalankan script milik project dan menulis lewat symlink ke luar project
 

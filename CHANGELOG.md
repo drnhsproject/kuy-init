@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.2
 
 - Fixed: text in `AGENTS.md` or a hub is no longer deleted when it mentions a block marker. A marker counts only on its own line outside a code fence; damaged markers leave the file untouched and are reported.
 - Fixed: skill folders under `.agents/` (`skills/`, or any folder with a `SKILL.md`) are no longer changed or given hub files. Blocks and `00-*.md` files an earlier version added there are not removed; delete them by hand.
