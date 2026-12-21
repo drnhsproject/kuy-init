@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The stack is now detected from manifests up to 3 folders deep, such as `apps/web/package.json`. Folders named `fixtures`, `__fixtures__`, `testdata` or `examples` are ignored.
+- `wikilinks.py --check` now exits 1 on a link that points to no file; a normal run warns. Links written as code are ignored.
+
 ## 0.3.5
 
 - Fixed: the Python index includes definitions inside `try`, `if`, `with`, loops and `match`, and files saved with a byte order mark.

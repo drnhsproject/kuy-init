@@ -10,7 +10,7 @@ Idempotent: a file is written only when its content changes, and changed paths a
 
 Usage:
   python3 .agents/scripts/wikilinks.py            regenerate hubs and the AGENTS.md block
-  python3 .agents/scripts/wikilinks.py --check    write nothing; exit 1 if anything is out of date
+  python3 .agents/scripts/wikilinks.py --check    write nothing; exit 1 if anything is out of date or a link dangles
 """
 from __future__ import annotations
 
@@ -177,6 +177,36 @@ def with_block(text: str, lines: list[str]) -> str:
     return text.rstrip("\r\n") + eol + eol + block + eol
 
 
+def dangling_links(docs: list[pathlib.Path]) -> list[str]:
+    """`path:line [[target]]` for every link whose file does not exist. Links shown as code are examples."""
+    found = []
+    for doc in docs:
+        fence = ""
+        for number, line in enumerate(read_raw(doc).splitlines(), 1):
+            bare = line.lstrip("\ufeff").strip()
+            mark = re.match(r"(`{3,}|~{3,})", bare)
+            if fence:
+                if mark and mark.group(1).startswith(fence) and bare == mark.group(1):
+                    fence = ""
+            elif mark:
+                fence = mark.group(1)
+            else:
+                for target in LINK.findall(re.sub(r"(`+).*?\1", "", line)):
+                    name = target.strip().rstrip("\\").strip()  # `\|` inside a table
+                    if "://" in name or any((base / f"{name}{end}").is_file()
+                                            for base in (AGENTS_DIR, AGENTS_DIR.parent) for end in (".md", "")):
+                        continue
+                    found.append(f"{doc.relative_to(AGENTS_DIR.parent).as_posix()}:{number} [[{name}]]")
+    return found
+
+
+def linking_docs() -> list[pathlib.Path]:
+    """Documents whose links are checked. Symbol pages quote source text, so only their index counts."""
+    index = AGENTS_DIR / "code-analysis" / "INDEX.md"
+    docs = [d for d in all_docs() if d.parent != index.parent or d == index]
+    return docs + ([ROOT_HUB] if ROOT_HUB.is_file() else [])
+
+
 def compute(damaged: list[pathlib.Path]) -> dict[pathlib.Path, str]:
     """Return {path: new content} for every file that must exist with that content; collect damaged files."""
     docs = [d for d in all_docs()]
@@ -227,13 +257,16 @@ def main() -> int:
             write_raw(path, content)
     for path in changed:
         print(path.relative_to(AGENTS_DIR.parent).as_posix())
+    dangling = dangling_links(linking_docs())
+    for entry in dangling:
+        print(f"dangling link: {entry}", file=sys.stderr)
     if check and changed:
         print(f"{len(changed)} hub(s) out of date: run python3 .agents/scripts/wikilinks.py", file=sys.stderr)
         return 1
     for path in damaged:
         print(f"{path.relative_to(AGENTS_DIR.parent).as_posix()} has damaged wikilink-index markers or an unclosed "
               "code fence: left untouched, fix it and re-run", file=sys.stderr)
-    return 1 if check and damaged else 0
+    return 1 if check and (damaged or dangling) else 0
 
 
 if __name__ == "__main__":

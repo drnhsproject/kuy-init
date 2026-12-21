@@ -42,7 +42,7 @@ Requirements: Python 3.9 or newer and git. Restart the agent session after insta
 
 ## What happens when you run it
 
-1. **Detect.** It checks whether the project is new (no manifest and only documentation or repository meta files, even with commits) or existing, and which stack, folders, configs and commit style it has.
+1. **Detect.** It checks whether the project is new (no manifest and only documentation or repository meta files, even with commits) or existing, and which stack (manifests up to 3 folders deep, so monorepos count), folders, configs and commit style it has.
 2. **Choose the rule source.** Your own standard if you gave one, otherwise the project's existing conventions (existing code), otherwise the bundled neutral standard (new project).
 3. **Preview and ask once.** It shows exactly which files it will create and which it will leave alone. Nothing is written until you confirm (skipped with `--yes`; `--dry-run` stops here).
 4. **Install.** It creates `.agents/` with the rules, helper scripts and symbol index, adds a managed block to `AGENTS.md`, and appends `.agents/` and `AGENTS.md` to `.gitignore`.
@@ -89,7 +89,8 @@ Prefer: publish a payment event and let sales order decide
 
 Every `.md` under `.agents/` must be reachable from its folder hub, and hubs from `AGENTS.md`. Skill folders (`skills/`, or any
 folder with a `SKILL.md`) are left alone.
-`python3 -I .agents/scripts/wikilinks.py` regenerates the hubs; `--check` exits 1 when anything is orphaned or stale.
+`python3 -I .agents/scripts/wikilinks.py` regenerates the hubs; `--check` exits 1 when anything is orphaned or stale, or a link
+points to no file.
 
 ## Code analysis
 

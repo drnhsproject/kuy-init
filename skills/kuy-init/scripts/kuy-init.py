@@ -57,6 +57,12 @@ NODE_HINTS = {"react": "React", "vue": "Vue", "svelte": "Svelte", "next": "Next.
               "express": "Express", "@nestjs/core": "NestJS", "typescript": "TypeScript", "tailwindcss": "Tailwind CSS",
               "bootstrap": "Bootstrap", "vitest": "Vitest", "jest": "Jest", "eslint": "ESLint", "prettier": "Prettier",
               "@tanstack/react-query": "TanStack Query", "axios": "Axios", "zod": "Zod"}
+OTHER_MANIFESTS = (("go.mod", "Go"), ("Cargo.toml", "Rust"), ("Gemfile", "Ruby"), ("pom.xml", "Java (Maven)"),
+                   ("build.gradle", "Java/Kotlin (Gradle)"))
+MANIFESTS = {"package.json", "pyproject.toml", "requirements.txt", "Pipfile", "composer.json",
+             *(name for name, _ in OTHER_MANIFESTS)}
+MANIFEST_DEPTH = 3  # folders below the root
+SAMPLE_DIRS = {"fixtures", "__fixtures__", "testdata", "examples"}  # their manifests are samples, not the stack
 PY_HINTS = {"django": "Django", "fastapi": "FastAPI", "flask": "Flask", "pytest": "pytest", "sqlalchemy": "SQLAlchemy",
             "ruff": "Ruff", "black": "Black", "pydantic": "Pydantic"}
 PHP_HINTS = {"laravel/framework": "Laravel", "symfony/framework-bundle": "Symfony", "phpunit/phpunit": "PHPUnit",
@@ -95,7 +101,19 @@ def project_files(root: Path) -> list[str]:
     return [n for n in names if not set(Path(n).parts[:-1]) & SKIP]
 
 
-def detect_stack(root: Path) -> list[str]:
+def manifest_folders(root: Path, files: list[str]) -> list[str]:
+    """Folders that hold a manifest: the root first, then nested ones such as `apps/web`."""
+    found = {""}
+    for name in files:
+        path = Path(name)
+        folders = path.parts[:-1]
+        if (path.name in MANIFESTS and len(folders) <= MANIFEST_DEPTH and not SAMPLE_DIRS & set(folders)
+                and (root / path).resolve().is_relative_to(root)):
+            found.add(path.parent.as_posix() if folders else "")
+    return sorted(found)
+
+
+def detect_stack(root: Path, files: list[str]) -> list[str]:
     found: list[str] = []
 
     def add(label: str, source: str) -> None:
@@ -103,36 +121,38 @@ def detect_stack(root: Path) -> list[str]:
         if line not in found:
             found.append(line)
 
-    pkg = root / "package.json"
-    if pkg.is_file():
-        try:
-            data = json.loads(pkg.read_text(encoding="utf-8"))
-            deps = {**data.get("dependencies", {}), **data.get("devDependencies", {})}
-            add("Node.js / JavaScript", "package.json")
-            for key, label in NODE_HINTS.items():
-                if key in deps:
-                    add(f"{label} {str(deps[key]).lstrip('^~')}", "package.json")
-        except ValueError:
-            add("Node.js", "package.json")
-    for name in ("pyproject.toml", "requirements.txt", "Pipfile"):
-        path = root / name
-        if path.is_file():
-            text = path.read_text(encoding="utf-8", errors="replace").lower()
-            add("Python", name)
-            for key, label in PY_HINTS.items():
-                if re.search(rf"\b{re.escape(key)}\b", text):
-                    add(label, name)
-    comp = root / "composer.json"
-    if comp.is_file():
-        add("PHP", "composer.json")
-        text = comp.read_text(encoding="utf-8", errors="replace")
-        for key, label in PHP_HINTS.items():
-            if key in text:
-                add(label, "composer.json")
-    for name, label in (("go.mod", "Go"), ("Cargo.toml", "Rust"), ("Gemfile", "Ruby"), ("pom.xml", "Java (Maven)"),
-                        ("build.gradle", "Java/Kotlin (Gradle)")):
-        if (root / name).is_file():
-            add(label, name)
+    for folder in manifest_folders(root, files):
+        base = root / folder
+        prefix = f"{folder}/" if folder else ""
+        pkg = base / "package.json"
+        if pkg.is_file():
+            try:
+                data = json.loads(pkg.read_text(encoding="utf-8-sig", errors="replace"))
+                deps = {**(data.get("dependencies") or {}), **(data.get("devDependencies") or {})}
+                add("Node.js / JavaScript", prefix + "package.json")
+                for key, label in NODE_HINTS.items():
+                    if key in deps:
+                        add(f"{label} {str(deps[key]).lstrip('^~')}", prefix + "package.json")
+            except (ValueError, TypeError, AttributeError):  # not the shape npm writes
+                add("Node.js", prefix + "package.json")
+        for name in ("pyproject.toml", "requirements.txt", "Pipfile"):
+            path = base / name
+            if path.is_file():
+                text = path.read_text(encoding="utf-8", errors="replace").lower()
+                add("Python", prefix + name)
+                for key, label in PY_HINTS.items():
+                    if re.search(rf"\b{re.escape(key)}\b", text):
+                        add(label, prefix + name)
+        comp = base / "composer.json"
+        if comp.is_file():
+            add("PHP", prefix + "composer.json")
+            text = comp.read_text(encoding="utf-8", errors="replace")
+            for key, label in PHP_HINTS.items():
+                if key in text:
+                    add(label, prefix + "composer.json")
+        for name, label in OTHER_MANIFESTS:
+            if (base / name).is_file():
+                add(label, prefix + name)
     return found
 
 
@@ -152,7 +172,7 @@ def detect(root: Path) -> dict:
     files = project_files(root)
     sources = [f for f in files if Path(f).suffix.lower() in SOURCE_EXT]
     commits = git(root, "rev-list", "--count", "HEAD")
-    stack = detect_stack(root)
+    stack = detect_stack(root, files)
     brown = bool(stack or any(is_project_content(f) for f in files))
     tops: dict[str, int] = {}
     for name in files:

@@ -632,5 +632,77 @@ class OnlyOptionTest(unittest.TestCase):
             self.assertFalse((self.root / ".agents").exists(), value)
 
 
+class MonorepoTest(unittest.TestCase):
+    setUp = InstallTest.setUp
+    write = InstallTest.write
+
+    def stack(self):
+        proc = subprocess.run([sys.executable, str(SCRIPT), "detect", "--root", str(self.root)],
+                              capture_output=True, text=True, check=True)
+        return json.loads(proc.stdout)["stack"]
+
+    def test_nested_manifests_are_detected_with_their_path(self):
+        self.write("apps/web/package.json", '{"dependencies": {"react": "^19.0.0"}}')
+        self.write("services/api/pyproject.toml", '[project]\ndependencies = ["fastapi"]\n')
+        self.write("services/pay/go.mod", "module pay\n")
+        found = self.stack()
+        self.assertIn("React 19.0.0 (from `apps/web/package.json`)", found)
+        self.assertIn("FastAPI (from `services/api/pyproject.toml`)", found)
+        self.assertIn("Go (from `services/pay/go.mod`)", found)
+
+    def test_root_manifest_comes_first(self):
+        self.write("a/go.mod", "module a\n")
+        self.write("package.json", "{}")
+        self.assertEqual(self.stack()[0], "Node.js / JavaScript (from `package.json`)")
+
+    def test_sample_dependency_and_deep_manifests_are_not_the_stack(self):
+        for rel in ("evals/fixtures/x/go.mod", "examples/demo/go.mod", "pkg/testdata/go.mod",
+                    "node_modules/dep/go.mod", "a/b/c/d/go.mod"):
+            self.write(rel, "module x\n")
+        self.assertEqual(self.stack(), [])
+
+    def test_unusual_package_json_does_not_crash(self):
+        self.write("a/package.json", "[]")
+        self.write("b/package.json", '{"dependencies": null}')
+        self.assertIn("Node.js / JavaScript (from `b/package.json`)", self.stack())
+
+
+class DanglingLinkTest(unittest.TestCase):
+    setUp = InstallTest.setUp
+    write = InstallTest.write
+    install = InstallTest.install
+    wikilinks = MarkerAndSkillTest.wikilinks
+
+    def test_check_fails_and_names_the_dangling_link(self):
+        self.install()
+        self.write(".agents/n.md", "# N\n\nsee [[rules/gone|the rule]]\n")
+        self.wikilinks()
+        proc = self.wikilinks("--check")
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn(".agents/n.md:3", proc.stderr)
+        self.assertIn("[[rules/gone]]", proc.stderr)
+        self.assertEqual(self.wikilinks().returncode, 0)
+
+    def test_dangling_link_in_agents_md_is_reported_by_install(self):
+        self.write("AGENTS.md", "# Mine\n\n[[docs/gone]]\n")
+        report = self.install()
+        self.assertTrue([n for n in report["notes"] if "[[docs/gone]]" in n], report["notes"])
+
+    def test_examples_and_valid_links_pass(self):
+        self.write("docs/guide.md", "# G\n")
+        self.install()
+        self.write(".agents/n.md", "# N\n`[[no/inline]]` and ``[[no/double]]``\n```sh\n[[ -f x ]]\n[[no/fence]]\n```\n"
+                                   "| [[rules/00-rules\\|table]] |\n[[rules/14-wikilinks.md#part|x]] [[docs/guide]]\n")
+        self.wikilinks()
+        proc = self.wikilinks("--check")
+        self.assertEqual((proc.returncode, proc.stderr), (0, ""))
+
+    def test_fresh_installs_have_no_dangling_link(self):
+        self.write("app.py", 'def f():\n    """Return [[1, 2]]."""\n')
+        self.install("--full-standard", "--code-analysis", "force")
+        proc = self.wikilinks("--check")
+        self.assertEqual((proc.returncode, proc.stderr), (0, ""))
+
+
 if __name__ == "__main__":
     unittest.main()

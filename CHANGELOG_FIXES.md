@@ -1,5 +1,33 @@
 # Changelog Fixes
 
+### Fix #18 — `--check` meloloskan link putus
+
+| | |
+|---|---|
+| Tanggal | 2026-12-21 |
+| File | `wikilinks.py`, rule 14 |
+| Masalah | `[[rules/does-not-exist]]` tetap exit 0. |
+| Akar | Hanya kesegaran hub yang diperiksa, bukan tujuan link. |
+| Fix | Link di dokumen dan `AGENTS.md` diperiksa; yang ditulis sebagai kode dilewati. |
+| Verifikasi | Test baru gagal sebelum perbaikan; sesudahnya 82 test lulus. |
+| Pelajaran | Janji di rule harus punya pemeriksaannya. |
+| Log Keyword | dangling_links, --check |
+| Deploy | Belum dirilis. |
+
+### Fix #17 — Stack monorepo tidak terdeteksi
+
+| | |
+|---|---|
+| Tanggal | 2026-12-21 |
+| File | `kuy-init.py` |
+| Masalah | React di `apps/web/package.json` menghasilkan `stack` kosong. |
+| Akar | `detect_stack` hanya membaca manifest di root. |
+| Fix | Manifest dicari sampai 3 tingkat; folder contoh dan fixture dilewati. |
+| Verifikasi | Test baru gagal sebelum perbaikan; sesudahnya 82 test lulus. |
+| Pelajaran | Deteksi perlu diuji dengan tata letak monorepo. |
+| Log Keyword | detect_stack, manifest_folders, monorepo |
+| Deploy | Belum dirilis. |
+
 ### Fix #16 — `--only` dengan nomor yang tidak ada diterima diam-diam
 
 | | |
