@@ -17,6 +17,7 @@ explaining the result. Scripts live next to this file in `scripts/`; below, `$K`
 
 - Never overwrite, rewrite or delete an existing project file. Existing `AGENTS.md` keeps all of its text; only the
   block between `<!-- kuy-init:start -->` and `<!-- kuy-init:end -->` and the generated wikilink block are managed.
+- Skill folders under `.agents/` (`skills/`, or any folder with a `SKILL.md`) are never linked into or changed.
 - Never change the project's source, configs or lockfiles. Legacy conventions are *described*, not enforced by editing.
 - Never overwrite a rule file the user edited. The installer keeps a hash manifest in `.agents/.kuy-init.json`;
   an edited file is reported as `kept_user_edited` and left alone. Re-running is safe.

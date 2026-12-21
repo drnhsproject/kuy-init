@@ -246,6 +246,32 @@ This project keeps its agent rules in `.agents/`. They are the reference for dev
 """
 
 
+def find_block(text: str, start: str, end: str) -> tuple[int, int] | None:
+    """Span of the managed block, or None when there is none. ValueError when the markers are damaged.
+
+    A marker counts only on a line of its own outside a code fence: one that is merely mentioned is user text.
+    """
+    fence, offset, starts, ends = "", 0, [], []
+    for line in text.splitlines(keepends=True):
+        bare = line.lstrip("\ufeff").strip()
+        mark = re.match(r"(`{3,}|~{3,})", bare)
+        if fence:
+            if mark and mark.group(1).startswith(fence) and bare == mark.group(1):
+                fence = ""
+        elif mark:
+            fence = mark.group(1)
+        elif bare == start:
+            starts.append(offset + line.index(start))
+        elif bare == end:
+            ends.append(offset + line.index(end) + len(end))
+        offset += len(line)
+    if not starts and not ends and not fence:  # an open fence would swallow an appended block
+        return None
+    if len(starts) == 1 and len(ends) == 1 and starts[0] < ends[0]:
+        return starts[0], ends[0]
+    raise ValueError("damaged markers")
+
+
 class Installer:
     def __init__(self, root: Path, dry: bool):
         self.root, self.dry = root, dry
@@ -318,12 +344,14 @@ class Installer:
                 old = handle.read()
             eol = "\r\n" if "\r\n" in old else "\n"
             block = managed_block().replace("\n", eol)
-            start, end = old.find(BLOCK_START), old.find(BLOCK_END)
-            if (start == -1) != (end == -1) or (start != -1 and end < start):
-                self.report["notes"].append("AGENTS.md has damaged kuy-init markers: left untouched, fix or remove them and re-run")
+            try:
+                span = find_block(old, BLOCK_START, BLOCK_END)
+            except ValueError:
+                self.report["notes"].append("AGENTS.md has damaged kuy-init markers or an unclosed code fence: "
+                                            "left untouched, fix it and re-run")
                 return
-            if start != -1:
-                text = old[:start] + block.rstrip(eol) + old[end + len(BLOCK_END):]
+            if span:
+                text = old[:span[0]] + block.rstrip(eol) + old[span[1]:]
             else:
                 text = old.rstrip("\r\n") + eol + eol + block
             if text == old:
@@ -419,6 +447,8 @@ def run_helpers(root: Path, mode: str, report: dict) -> None:
     proc = run("wikilinks.py")
     if proc:
         report["notes"].append("wikilinks: " + (f"{len(proc.stdout.split())} hub(s) written" if proc.returncode == 0 else proc.stderr.strip()))
+        if proc.returncode == 0 and proc.stderr.strip():
+            report["notes"].append("wikilinks: " + proc.stderr.strip())
 
 
 def install(args) -> dict:

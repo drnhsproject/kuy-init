@@ -87,7 +87,8 @@ Prefer: publish a payment event and let sales order decide
 
 ## Wikilinks
 
-Every `.md` under `.agents/` must be reachable from its folder hub, and hubs from `AGENTS.md`.
+Every `.md` under `.agents/` must be reachable from its folder hub, and hubs from `AGENTS.md`. Skill folders (`skills/`, or any
+folder with a `SKILL.md`) are left alone.
 `python3 -I .agents/scripts/wikilinks.py` regenerates the hubs; `--check` exits 1 when anything is orphaned or stale.
 
 ## Code analysis

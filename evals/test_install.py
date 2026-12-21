@@ -408,5 +408,75 @@ class InstallTest(unittest.TestCase):
         self.assertEqual(list(target.iterdir()), [])
 
 
+class MarkerAndSkillTest(unittest.TestCase):
+    setUp = InstallTest.setUp
+    write = InstallTest.write
+    install = InstallTest.install
+
+    def wikilinks(self, *flags):
+        script = self.root / ".agents" / "scripts" / "wikilinks.py"
+        return subprocess.run([sys.executable, "-I", str(script), *flags], capture_output=True, text=True)
+
+    def read(self, rel):
+        return (self.root / rel).read_text(encoding="utf-8")
+
+    def assert_text_survives(self, original):
+        self.write("AGENTS.md", original)
+        for _ in range(3):
+            self.install()
+            self.wikilinks()
+        self.assertTrue(self.read("AGENTS.md").startswith(original.rstrip("\n")), self.read("AGENTS.md"))
+        self.assertEqual(self.wikilinks("--check").returncode, 0)
+
+    def test_wikilink_marker_mentioned_in_prose_keeps_the_text(self):
+        self.assert_text_survives("# Mine\n\nUse `<!-- wikilink-index:start -->` here.\n\nKEEP\n")
+
+    def test_both_wikilink_markers_mentioned_in_prose_keep_the_text(self):
+        self.assert_text_survives("# Mine\n\n`<!-- wikilink-index:start -->` KEEP `<!-- wikilink-index:end -->`\n")
+
+    def test_both_kuy_init_markers_mentioned_in_prose_keep_the_text(self):
+        self.assert_text_survives("# Mine\n\n`<!-- kuy-init:start -->` KEEP `<!-- kuy-init:end -->`\n")
+
+    def test_markers_inside_a_code_fence_keep_the_text(self):
+        self.assert_text_survives("# Mine\n\n```\n<!-- wikilink-index:start -->\nKEEP\n<!-- wikilink-index:end -->\n"
+                                  "<!-- kuy-init:start -->\nKEEP\n<!-- kuy-init:end -->\n```\n")
+
+    def test_unpaired_wikilink_marker_leaves_the_file_alone(self):
+        self.install()
+        damaged = "# Notes\n\n<!-- wikilink-index:start -->\nKEEP\n"
+        self.write(".agents/notes/README.md", damaged)
+        self.write(".agents/notes/a.md", "# A\n")
+        proc = self.wikilinks()
+        self.assertEqual(self.read(".agents/notes/README.md"), damaged)
+        self.assertIn("damaged", proc.stderr)
+        self.assertEqual(self.wikilinks("--check").returncode, 1)
+
+    def test_existing_hub_keeps_its_links_on_a_rerun(self):
+        self.install()
+        self.write(".agents/notes/README.md", "# Notes\n")
+        self.write(".agents/notes/a.md", "# A\n")
+        self.wikilinks()
+        first = self.read(".agents/notes/README.md")
+        self.assertIn("[[notes/a|A]]", first)
+        self.wikilinks()
+        self.assertEqual(self.read(".agents/notes/README.md"), first)
+
+    def test_skill_folders_are_left_alone(self):
+        files = {".agents/skills/foo/README.md": "# Foo\n", ".agents/skills/foo/SKILL.md": "# Skill\n",
+                 ".agents/skills/foo/references/a.md": "# Ref\n", ".agents/tools/bar/SKILL.md": "# Bar\n",
+                 ".agents/tools/bar/README.md": "# Bar\n"}
+        for rel, text in files.items():
+            self.write(rel, text)
+        self.install()
+        self.wikilinks()
+        for rel, text in files.items():
+            self.assertEqual(self.read(rel), text, rel)
+        found = {p.relative_to(self.root).as_posix() for d in ("skills", "tools")
+                 for p in (self.root / ".agents" / d).rglob("*") if p.is_file()}
+        self.assertEqual(found, set(files))
+        self.assertNotIn("[[skills/", self.read("AGENTS.md"))
+        self.assertEqual(self.wikilinks("--check").returncode, 0)
+
+
 if __name__ == "__main__":
     unittest.main()

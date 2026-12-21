@@ -49,11 +49,44 @@ def link(doc: pathlib.Path) -> str:
     return f"[[{link_target(doc)}|{title_of(doc)}]]"
 
 
+def find_block(text: str, start: str, end: str) -> tuple[int, int] | None:
+    """Span of the managed block, or None when there is none. ValueError when the markers are damaged.
+
+    A marker counts only on a line of its own outside a code fence: one that is merely mentioned is user text.
+    """
+    fence, offset, starts, ends = "", 0, [], []
+    for line in text.splitlines(keepends=True):
+        bare = line.lstrip("\ufeff").strip()
+        mark = re.match(r"(`{3,}|~{3,})", bare)
+        if fence:
+            if mark and mark.group(1).startswith(fence) and bare == mark.group(1):
+                fence = ""
+        elif mark:
+            fence = mark.group(1)
+        elif bare == start:
+            starts.append(offset + line.index(start))
+        elif bare == end:
+            ends.append(offset + line.index(end) + len(end))
+        offset += len(line)
+    if not starts and not ends and not fence:  # an open fence would swallow an appended block
+        return None
+    if len(starts) == 1 and len(ends) == 1 and starts[0] < ends[0]:
+        return starts[0], ends[0]
+    raise ValueError("damaged markers")
+
+
+def in_skill(path: pathlib.Path) -> bool:
+    """Skills are someone's own package: nothing in them is linked, changed or added to."""
+    if path.relative_to(AGENTS_DIR).parts[0] == "skills":
+        return True
+    return any((folder / "SKILL.md").is_file() for folder in path.parents if AGENTS_DIR in folder.parents)
+
+
 def all_docs() -> list[pathlib.Path]:
     docs = []
     for path in sorted(AGENTS_DIR.rglob("*.md")):
         parts = path.relative_to(AGENTS_DIR).parts
-        if any(part.startswith(".") for part in parts):
+        if any(part.startswith(".") for part in parts) or in_skill(path):
             continue
         docs.append(path)
     return docs
@@ -84,7 +117,15 @@ def folders_with_docs(docs: list[pathlib.Path]) -> set[pathlib.Path]:
 
 
 def block_lines(folder: pathlib.Path, docs, folders, hubs, hub_text: str | None) -> list[str]:
-    already = {m.strip() for m in LINK.findall(hub_text)} if hub_text else set()
+    # only the user's own links count: counting the generated block would empty it on the next run
+    own_text = hub_text or ""
+    try:
+        span = find_block(own_text, BLOCK_START, BLOCK_END)
+    except ValueError:
+        span = None
+    if span:
+        own_text = own_text[:span[0]] + own_text[span[1]:]
+    already = {m.strip() for m in LINK.findall(own_text)}
     own = hubs[folder]
     lines = []
     parent = folder.parent
@@ -122,19 +163,22 @@ def write_raw(path: pathlib.Path, content: str) -> None:
 
 
 def with_block(text: str, lines: list[str]) -> str:
-    """Replace (or append) the generated block, keeping the file's own line endings."""
-    if not lines and BLOCK_START not in text:
+    """Replace (or append) the generated block, keeping the file's own line endings.
+
+    Raises ValueError, so the file is left alone, when its markers are damaged.
+    """
+    span = find_block(text, BLOCK_START, BLOCK_END) if lines or BLOCK_START in text else None
+    if span is None and not lines:
         return text
     eol = "\r\n" if "\r\n" in text else "\n"
     block = eol.join([BLOCK_START, GENERATED, ""] + lines + ["", BLOCK_END])
-    start, end = text.find(BLOCK_START), text.find(BLOCK_END)
-    if start != -1 and end > start:
-        return text[:start] + block + text[end + len(BLOCK_END):]
+    if span:
+        return text[:span[0]] + block + text[span[1]:]
     return text.rstrip("\r\n") + eol + eol + block + eol
 
 
-def compute() -> dict[pathlib.Path, str]:
-    """Return {path: new content} for every file that must exist with that content."""
+def compute(damaged: list[pathlib.Path]) -> dict[pathlib.Path, str]:
+    """Return {path: new content} for every file that must exist with that content; collect damaged files."""
     docs = [d for d in all_docs()]
     folders = folders_with_docs(docs)
     hubs = {folder: hub_for(folder) for folder in folders}
@@ -148,7 +192,10 @@ def compute() -> dict[pathlib.Path, str]:
         hub = hubs[folder]
         if hub.is_file() and not is_generated(hub):
             text = read_raw(hub)
-            out[hub] = with_block(text, block_lines(folder, real + list(hubs.values()), folders, hubs, text))
+            try:
+                out[hub] = with_block(text, block_lines(folder, real + list(hubs.values()), folders, hubs, text))
+            except ValueError:
+                damaged.append(hub)
         else:
             out[hub] = render_generated(folder, real + list(hubs.values()), folders, hubs)
     if ROOT_HUB.is_file():
@@ -156,7 +203,10 @@ def compute() -> dict[pathlib.Path, str]:
         top_lines = [f"- [[{link_target(hubs[f])}|{f.name}/ ({sum(1 for d in real if f in d.parents)})]]" for f in top]
         loose = [d for d in real if d.parent == AGENTS_DIR]
         top_lines += [f"- {link(d)}" for d in loose]
-        out[ROOT_HUB] = with_block(read_raw(ROOT_HUB), top_lines)
+        try:
+            out[ROOT_HUB] = with_block(read_raw(ROOT_HUB), top_lines)
+        except ValueError:
+            damaged.append(ROOT_HUB)
     return out
 
 
@@ -167,8 +217,8 @@ def main() -> int:
         return 2
     if not ROOT_HUB.is_file():
         print(f"warning: {ROOT_HUB.name} not found next to .agents/; top-level hubs are not registered", file=sys.stderr)
-    changed = []
-    for path, content in compute().items():
+    changed, damaged = [], []
+    for path, content in compute(damaged).items():
         current = read_raw(path) if path.is_file() else None
         if current == content:
             continue
@@ -180,7 +230,10 @@ def main() -> int:
     if check and changed:
         print(f"{len(changed)} hub(s) out of date: run python3 .agents/scripts/wikilinks.py", file=sys.stderr)
         return 1
-    return 0
+    for path in damaged:
+        print(f"{path.relative_to(AGENTS_DIR.parent).as_posix()} has damaged wikilink-index markers or an unclosed "
+              "code fence: left untouched, fix it and re-run", file=sys.stderr)
+    return 1 if check and damaged else 0
 
 
 if __name__ == "__main__":

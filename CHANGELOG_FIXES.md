@@ -1,5 +1,47 @@
 # Changelog Fixes
 
+### Fix #9 — Hub `README.md` kehilangan isi bloknya di setiap run kedua
+
+| | |
+|---|---|
+| Tanggal | 2026-12-21 |
+| File | `skills/kuy-init/scripts/wikilinks.py`, `evals/test_install.py` |
+| Masalah | Link di blok hub yang sudah ada hilang pada run berikutnya, lalu muncul lagi. |
+| Akar | Link di blok hasil generate ikut dihitung sebagai link buatan user. |
+| Fix | Blok dibuang dulu sebelum menghitung link milik user. |
+| Verifikasi | Test gagal sebelum perbaikan; sesudahnya 59 test lulus. |
+| Pelajaran | Generator idempoten harus diuji minimal dua kali run. |
+| Log Keyword | already, block_lines, idempotent |
+| Deploy | Belum dirilis. |
+
+### Fix #8 — Folder skill di `.agents/` ikut diubah
+
+| | |
+|---|---|
+| Tanggal | 2026-12-21 |
+| File | `skills/kuy-init/scripts/wikilinks.py`, rule 14, `SKILL.md`, `README.md` |
+| Masalah | `README.md` di skill project ditambahi blok, dan `00-*.md` dibuat di folder skill. |
+| Akar | `all_docs` memindai semua `.md` di `.agents/` tanpa melihat pemiliknya (kerabat Fix #3). |
+| Fix | `skills/` dan folder ber-`SKILL.md` dilewati. Sisa blok dari versi lama tidak dihapus otomatis. |
+| Verifikasi | Test gagal sebelum perbaikan; sesudahnya 59 test lulus. |
+| Pelajaran | Fix #3 hanya menjaga ignore; penulisan juga harus dijaga. |
+| Log Keyword | skills, SKILL.md, in_skill |
+| Deploy | Belum dirilis. |
+
+### Fix #7 — Teks `AGENTS.md` terhapus bila menyebut marker blok
+
+| | |
+|---|---|
+| Tanggal | 2026-12-21 |
+| File | `skills/kuy-init/scripts/wikilinks.py`, `kuy-init.py`, `evals/test_install.py` |
+| Masalah | Marker yang hanya disebut dalam kalimat atau code fence dianggap batas blok; teks user tertimpa. |
+| Akar | `str.find` mencocokkan marker di posisi mana pun. Terjadi pada marker `wikilink-index` dan `kuy-init`. |
+| Fix | `find_block`: marker harus satu baris sendiri di luar fence; marker rusak dibiarkan dan dilaporkan. |
+| Verifikasi | Test gagal sebelum perbaikan; sesudahnya 59 test lulus. |
+| Pelajaran | Marker blok harus dicocokkan per baris, bukan per substring. |
+| Log Keyword | wikilink-index, kuy-init:start, find_block |
+| Deploy | Belum dirilis. |
+
 ### Fix #6 — Installer menjalankan script milik project dan menulis lewat symlink ke luar project
 
 | | |
