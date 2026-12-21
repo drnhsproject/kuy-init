@@ -380,6 +380,19 @@ class InstallTest(unittest.TestCase):
         self.install()
         self.assertEqual(victim.read_text(encoding="utf-8"), "important\n")
 
+    def test_manifest_is_not_written_through_a_linked_agents_folder(self):
+        target = self.root.parent / "elsewhere"
+        target.mkdir()
+        (self.root / ".agents").symlink_to(target)
+        self.run_install()
+        self.assertEqual(list(target.iterdir()), [])
+
+    def test_dangling_agents_link_does_not_crash(self):
+        target = self.root.parent / "missing"
+        (self.root / ".agents").symlink_to(target)
+        self.run_install()
+        self.assertFalse(target.exists())
+
     def test_gitignore_linked_outside_is_not_written(self):
         victim = self.outside()
         (self.root / ".gitignore").symlink_to(victim)

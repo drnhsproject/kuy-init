@@ -422,9 +422,14 @@ class Installer:
                 handle.write(existing + sep + eol + "# agent rules (kuy-init)" + eol + eol.join(add) + eol)
 
     def save_manifest(self) -> None:
-        if not self.dry and not self.refuse_link(self.agents / MANIFEST, f".agents/{MANIFEST}"):
-            self.agents.mkdir(parents=True, exist_ok=True)
-            (self.agents / MANIFEST).write_text(json.dumps(self.manifest, indent=1, sort_keys=True), encoding="utf-8")
+        if self.dry:
+            return
+        path = self.agents / MANIFEST
+        if not self.inside_root(path):  # the file or the .agents folder itself may be the link
+            self.report["notes"].append(f".agents/{MANIFEST} resolves outside the project (symlink?): not written")
+            return
+        self.agents.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(self.manifest, indent=1, sort_keys=True), encoding="utf-8")
 
 
 def links_leaving(root: Path) -> list[str]:
