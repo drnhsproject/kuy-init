@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.5
 
 - Fixed: the Python index includes definitions inside `try`, `if`, `with`, loops and `match`, and files saved with a byte order mark.
 - Fixed: a Python file with a syntax error is listed in `INDEX.md` instead of being left out silently.

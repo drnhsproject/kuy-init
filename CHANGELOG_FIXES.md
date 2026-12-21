@@ -1,5 +1,47 @@
 # Changelog Fixes
 
+### Fix #16 — `--only` dengan nomor yang tidak ada diterima diam-diam
+
+| | |
+|---|---|
+| Tanggal | 2026-12-21 |
+| File | `kuy-init.py` |
+| Masalah | `--only 8` tidak memasang rule apa pun, tanpa error. |
+| Akar | Nilai `--only` tidak divalidasi. |
+| Fix | Nomor yang tidak ada di source ditolak sebelum menulis. `--only ,` tetap seperti tanpa `--only`. |
+| Verifikasi | Test baru gagal sebelum perbaikan; sesudahnya 74 test lulus, di lokal dan CI (Linux, macOS; Python 3.9 dan 3.13). |
+| Pelajaran | Perilaku lama yang dikunci test dipertahankan. |
+| Log Keyword | --only |
+| Deploy | ✅ LIVE 2026-12-21: rilis 0.3.5 (tag `v0.3.5`), 74 test lulus. |
+
+### Fix #15 — File Python bersyntax error atau ber-BOM hilang dari indeks
+
+| | |
+|---|---|
+| Tanggal | 2026-12-21 |
+| File | `code-index.py` |
+| Masalah | File tidak diindeks tanpa catatan. |
+| Akar | `SyntaxError` dikembalikan sebagai daftar kosong; BOM tidak dibuang. |
+| Fix | File gagal dicatat di `INDEX.md`; baca dengan `utf-8-sig`. |
+| Verifikasi | Test baru gagal sebelum perbaikan; sesudahnya 74 test lulus, di lokal dan CI (Linux, macOS; Python 3.9 dan 3.13). |
+| Pelajaran | Kegagalan parse harus terlihat, bukan jadi hasil kosong. |
+| Log Keyword | SyntaxError, BOM, Not parsed |
+| Deploy | ✅ LIVE 2026-12-21: rilis 0.3.5 (tag `v0.3.5`), 74 test lulus. |
+
+### Fix #14 — Definisi Python di dalam `try` atau `if` tidak diindeks
+
+| | |
+|---|---|
+| Tanggal | 2026-12-21 |
+| File | `code-index.py` |
+| Masalah | Fungsi di dalam blok tidak masuk indeks. |
+| Akar | `walk` hanya menelusuri anak langsung modul dan class. |
+| Fix | Telusuri `body`, `handlers`, `orelse`, `finalbody`, `cases`; `LAYOUT` naik agar semua file dibaca ulang. |
+| Verifikasi | Test baru gagal sebelum perbaikan; sesudahnya 74 test lulus, di lokal dan CI (Linux, macOS; Python 3.9 dan 3.13). |
+| Pelajaran | Perubahan parser harus membatalkan cache, bukan hanya render ulang. |
+| Log Keyword | py_symbols, walk, LAYOUT |
+| Deploy | ✅ LIVE 2026-12-21: rilis 0.3.5 (tag `v0.3.5`), 74 test lulus. |
+
 ### Fix #13 — Manifest tertulis di luar project bila folder `.agents` berupa symlink (celah tersisa dari Fix #6)
 
 | | |
