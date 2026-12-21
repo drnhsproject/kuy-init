@@ -1,5 +1,19 @@
 # Changelog Fixes
 
+### Fix #13 — Manifest tertulis di luar project bila folder `.agents` berupa symlink (celah tersisa dari Fix #6)
+
+| | |
+|---|---|
+| Tanggal | 2026-12-21 |
+| File | `kuy-init.py`, `evals/test_install.py` |
+| Masalah | `.kuy-init.json` ditulis ke luar project; `.agents` berupa link putus memunculkan traceback. Berasal dari temuan audit Socket di skills.sh. |
+| Akar | `save_manifest` memakai `refuse_link`, yang hanya melihat komponen path terakhir. |
+| Fix | Pakai `inside_root` (path di-resolve utuh) sebelum menulis manifest. |
+| Verifikasi | 2 test baru gagal sebelum perbaikan; sesudahnya 68 test lulus. |
+| Pelajaran | Cek symlink harus me-resolve seluruh path, bukan hanya file tujuannya. |
+| Log Keyword | Socket, symlink, save_manifest, refuse_link |
+| Deploy | ✅ LIVE 2026-12-21: rilis 0.3.4 (tag `v0.3.4`), 68 test lulus. |
+
 ### Fix #12 — Link ke rule putus bila nama file rule berbeda
 
 | | |

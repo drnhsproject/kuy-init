@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.4
+
+- Security: the manifest is no longer written outside the project when the `.agents/` folder itself is a symlink that leaves it. A dangling `.agents` link no longer ends in a traceback.
+
 ## 0.3.3
 
 - Fixed: source folders named `build`, `out`, `target`, `coverage`, `storage` or `bin` are indexed again. In a git project the ignore rules decide; without git they are skipped at the root only.
