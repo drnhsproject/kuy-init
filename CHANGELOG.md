@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.3
 
 - Fixed: source folders named `build`, `out`, `target`, `coverage`, `storage` or `bin` are indexed again. In a git project the ignore rules decide; without git they are skipped at the root only.
 - Fixed: folder names with `-` are no longer read as two folders in the code index. Folders that would share an index file name get a `~2` suffix.

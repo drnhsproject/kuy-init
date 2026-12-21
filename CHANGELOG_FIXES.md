@@ -12,7 +12,7 @@
 | Verifikasi | Test baru gagal sebelum perbaikan; sesudahnya 66 test lulus. |
 | Pelajaran | `wikilinks.py --check` tidak memeriksa link putus; test harus memeriksanya sendiri. |
 | Log Keyword | relink, managed_block, dangling |
-| Deploy | Belum dirilis. |
+| Deploy | ✅ LIVE 2026-12-21: rilis 0.3.3 (tag `v0.3.3`), 66 test lulus. |
 
 ### Fix #11 — Folder bertanda `-` dibaca sebagai dua folder di indeks
 
@@ -26,7 +26,7 @@
 | Verifikasi | Test baru gagal sebelum perbaikan; sesudahnya 66 test lulus. |
 | Pelajaran | Jangan memakai karakter yang sah di nama sebagai pemisah. |
 | Log Keyword | group_key, depth, layout |
-| Deploy | Belum dirilis. |
+| Deploy | ✅ LIVE 2026-12-21: rilis 0.3.3 (tag `v0.3.3`), 66 test lulus. |
 
 ### Fix #10 — Folder kode bernama `storage`, `build`, `bin` hilang dari indeks
 
@@ -40,7 +40,7 @@
 | Verifikasi | Test baru gagal sebelum perbaikan; sesudahnya 66 test lulus. |
 | Pelajaran | Daftar skip berdasarkan nama mudah menelan modul bisnis. |
 | Log Keyword | SKIP_DIRS, ROOT_OUTPUT_DIRS |
-| Deploy | Belum dirilis. |
+| Deploy | ✅ LIVE 2026-12-21: rilis 0.3.3 (tag `v0.3.3`), 66 test lulus. |
 
 ### Fix #9 — Hub `README.md` kehilangan isi bloknya di setiap run kedua
 
