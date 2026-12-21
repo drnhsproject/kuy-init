@@ -12,7 +12,7 @@
 | Verifikasi | Test baru gagal sebelum perbaikan; sesudahnya 82 test lulus. |
 | Pelajaran | Janji di rule harus punya pemeriksaannya. |
 | Log Keyword | dangling_links, --check |
-| Deploy | Belum dirilis. |
+| Deploy | ✅ LIVE 2026-12-21: rilis 0.4.0 (tag `v0.4.0`), 82 test lulus. |
 
 ### Fix #17 — Stack monorepo tidak terdeteksi
 
@@ -26,7 +26,7 @@
 | Verifikasi | Test baru gagal sebelum perbaikan; sesudahnya 82 test lulus. |
 | Pelajaran | Deteksi perlu diuji dengan tata letak monorepo. |
 | Log Keyword | detect_stack, manifest_folders, monorepo |
-| Deploy | Belum dirilis. |
+| Deploy | ✅ LIVE 2026-12-21: rilis 0.4.0 (tag `v0.4.0`), 82 test lulus. |
 
 ### Fix #16 — `--only` dengan nomor yang tidak ada diterima diam-diam
 
