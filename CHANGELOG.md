@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
 - Changed: the bundled coding standard allows no comments or docstrings in source and test code. Only directives that tooling needs are allowed. A project that already has the bundled rule 02, unedited, gets this on its next run.
 - Changed: an approved rule exception is recorded in the pull request description, not in a `TODO` comment. This reaches existing projects on their next run.
