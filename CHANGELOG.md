@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0
+
+- Added: on a new project kuy-init asks four questions before it writes anything: stack, architecture, testing and git workflow. Each has a recommended answer and a `Leave neutral` option. An answer becomes a draft of the bundled rule (01, 03, 06 or 05) with only the lines it contradicts removed; an unanswered topic keeps the neutral rule. A topic the message already states is not asked.
+- Changed: `--yes` skips the interview as well as the confirmation question. `--dry-run` writes nothing, asks nothing, and says that a real run would interview.
+- No interview on an existing project, with `--standard`, or when the four topic rules are already installed.
+
 ## 0.5.0
 
 - Changed: the bundled coding standard allows no comments or docstrings in source and test code. Only directives that tooling needs are allowed. A project that already has the bundled rule 02, unedited, gets this on its next run.

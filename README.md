@@ -11,8 +11,8 @@ It is a plain `SKILL.md` folder (plus scripts that need only Python 3), so it wo
 ```
 /kuy-init                         detect, preview, ask once, install
 /kuy-init --standard=<text|file>  use your own standard instead of the default
-/kuy-init --dry-run               preview only, write nothing
-/kuy-init --yes                   skip the confirmation question
+/kuy-init --dry-run               preview only, write nothing, no interview
+/kuy-init --yes                   skip the interview and the confirmation question
 /kuy-init --local                 ignore via .git/info/exclude instead of .gitignore
 /kuy-init --code-analysis=auto|force|skip
 /kuy-init --full-standard         existing project: also install the bundled stack and style rules
@@ -44,10 +44,11 @@ Requirements: Python 3.9 or newer and git. Restart the agent session after insta
 
 1. **Detect.** It checks whether the project is new (no manifest and only documentation or repository meta files, even with commits) or existing, and which stack (manifests up to 3 folders deep, so monorepos count), folders, configs and commit style it has.
 2. **Choose the rule source.** Your own standard if you gave one, otherwise the project's existing conventions (existing code), otherwise the bundled neutral standard (new project).
-3. **Preview and ask once.** It shows exactly which files it will create and which it will leave alone. Nothing is written until you confirm (skipped with `--yes`; `--dry-run` stops here).
-4. **Install.** It creates `.agents/` with the rules, helper scripts and symbol index, adds a managed block to `AGENTS.md`, and appends `.agents/` and `AGENTS.md` to `.gitignore`.
-5. **Verify.** It checks that every doc is wikilinked, spot-checks the symbol index against the source, and confirms your old `AGENTS.md` text is intact.
-6. **Report and stop.** It summarizes what was created and kept. It never commits, pushes or deletes.
+3. **Interview (new project only).** It asks about stack, architecture, testing and git workflow, one question each, with a recommended answer and a `Leave neutral` option. Each answer becomes a draft of the matching bundled rule; a topic you leave neutral keeps the neutral rule. Skipped with `--standard`, `--yes`, `--dry-run`, on an existing project, and when those four rules are already installed.
+4. **Preview and ask once.** It shows exactly which files it will create and which it will leave alone, and whether each topic came from your answer or the bundled standard. Nothing is written until you confirm (skipped with `--yes`; `--dry-run` stops here).
+5. **Install.** It creates `.agents/` with the rules, helper scripts and symbol index, adds a managed block to `AGENTS.md`, and appends `.agents/` and `AGENTS.md` to `.gitignore`.
+6. **Verify.** It checks that every doc is wikilinked, spot-checks the symbol index against the source, and confirms your old `AGENTS.md` text is intact.
+7. **Report and stop.** It summarizes what was created and kept. It never commits, pushes or deletes.
 
 After that, any agent that opens the project reads `AGENTS.md`, follows the linked rules, and uses `.agents/code-analysis/` to find functions and classes with `grep` instead of reading whole files.
 Re-running is safe: rule files you edited are kept, the rest is refreshed.
@@ -56,7 +57,7 @@ Re-running is safe: rule files you edited are kept, the rest is refreshed.
 
 | Project | Rules |
 |---|---|
-| New, no instruction | A neutral bundled standard (14 short rules: stack, coding, architecture, folders, workflow, testing, performance, documentation, exceptions, security and data, tracking, UI best practices, code analysis, wikilinks). Stack and layout are filled from what is detected. |
+| New, no instruction | A neutral bundled standard (14 short rules: stack, coding, architecture, folders, workflow, testing, performance, documentation, exceptions, security and data, tracking, UI best practices, code analysis, wikilinks). Stack and layout are filled from what is detected. Before writing, it interviews you on stack, architecture, testing and git workflow (skipped with `--yes`); each answered topic gets your answer in its rule, and a topic left neutral keeps the bundled text. |
 | New, you give a standard | Your wording wins; the bundled rules only fill the topics you did not cover. |
 | Existing (brownfield) | The project's own conventions, read from its configs, CI, contribution guide, commit history and a small sample of the source code (at most 5 files per language, 20 in total), written as descriptive rules. Only process rules (documentation, exceptions, tracking, code analysis, wikilinks) come from the template; the installer enforces this unless you pass `--full-standard`. |
 
