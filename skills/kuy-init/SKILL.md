@@ -100,9 +100,9 @@ Skip it, and ask none of these questions, when any of these holds:
 
 - `mode` is `brownfield`.
 - `--standard` was given.
-- `--yes` was given. Topics no instruction covers get the bundled neutral standard.
-- `--dry-run` was given. Preview the neutral standard for topics no instruction covers. When nothing else in this list
-  holds, also say that a real run would interview.
+- `--yes` was given. On a new project, topics no instruction covers get the bundled neutral standard.
+- `--dry-run` was given. On a new project, preview the neutral standard for topics no instruction covers. When nothing
+  else in this list holds, also say that a real run would interview.
 - Rule files 01, 03, 05 and 06 all exist under `.agents/rules/`. The four topic rules are installed; leave them as they are.
 
 There are four topics and no others:
@@ -114,7 +114,8 @@ There are four topics and no others:
 | Testing | 06 |
 | Git workflow | 05 |
 
-Do not ask about a topic the user's message already states; Step 2 item 1 covers it. Ask one question for each
+Do not ask about a topic the user's message already states; Step 2 item 1 covers it. Do not ask about a topic whose
+rule number already has a file under `.agents/rules/`, and draft nothing for it. Ask one question for each
 remaining topic, together in one `AskUserQuestion` call. In each question:
 
 - Put one recommended answer first and mark it `(Recommended)`. Base it on what the user has said about the project.
@@ -130,7 +131,9 @@ Turn each answer into a draft rule. Do not rewrite the neutral text.
 4. In rule 01, replace `{{STACK}}` with the answer. The installer does not fill placeholders in a draft.
 
 Draft nothing for an unanswered topic, so the bundled install writes its neutral rule unchanged. That second install lists
-each draft under `kept_user_edited`; this is expected.
+each draft under `kept_user_edited`; this is expected. A draft listed there by the first install (`--source`) was not
+applied: tell the user. The first install may also report a `dangling link` to a rule the second one writes; report the
+wikilink notes of the last install only.
 
 ## Step 3 — Preview and confirm
 
