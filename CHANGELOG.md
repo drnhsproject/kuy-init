@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.0
+
+- Changed: the bundled coding standard bans comments only in new or changed code, and existing comments stay unless the user asks to remove them. A project that already has the bundled rule 02, unedited, gets this on its next run.
+
 ## 0.7.0
 
 - Added: on a new project kuy-init asks four questions before it writes anything: stack, architecture, testing and git workflow. Each has a recommended answer and a `Leave neutral` option. An answer becomes a draft of the bundled rule (01, 03, 06 or 05) with only the lines it contradicts removed; an unanswered topic keeps the neutral rule. A topic the message already states is not asked.

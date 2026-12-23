@@ -1,5 +1,19 @@
 # Changelog Fixes
 
+### Fix #19 — Snyk E004 Critical: rule 02 menyuruh agent menghapus komentar (PENDING verifikasi audit Snyk)
+
+| | |
+|---|---|
+| Tanggal | 2026-12-23 |
+| File | `assets/rules/02-coding-standards.md`, `test_install.py` |
+| Masalah | Audit skills.sh: Snyk CRITICAL, 3 isu; E004 "prompt injection" (skor 0.30). |
+| Akar | Rule bawaan menyuruh menghapus komentar di kode yang disentuh tanpa diminta. |
+| Fix | Larangan komentar hanya untuk kode baru/berubah; komentar lama dibiarkan kecuali diminta. |
+| Verifikasi | 87 test lulus. Audit ulang Snyk BELUM ada. W011 dan W013 sengaja dibiarkan. |
+| Pelajaran | Rule bawaan yang menghapus isi milik user dibaca scanner sebagai instruksi berbahaya. |
+| Log Keyword | E004, Snyk, comments |
+| Deploy | ✅ LIVE 2026-12-23: rilis 0.8.0 (tag `v0.8.0`), 87 test lulus. Audit ulang Snyk masih ditunggu. |
+
 ### Fix #18 — `--check` meloloskan link putus
 
 | | |
