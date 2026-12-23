@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Changed: the bundled coding standard allows at most 2 levels of nested control blocks in a function, for code being written. A project that already has the bundled rule 02, unedited, gets this on its next run.
+
 ## 0.5.0
 
 - Changed: the bundled coding standard allows no comments or docstrings in source and test code. Only directives that tooling needs are allowed. A project that already has the bundled rule 02, unedited, gets this on its next run.
