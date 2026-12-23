@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Changed: the bundled coding standard allows no comments or docstrings in source and test code. Only directives that tooling needs are allowed. A project that already has the bundled rule 02, unedited, gets this on its next run.
+- Changed: an approved rule exception is recorded in the pull request description, not in a `TODO` comment. This reaches existing projects on their next run.
+
 ## 0.4.0
 
 - The stack is now detected from manifests up to 3 folders deep, such as `apps/web/package.json`. Folders named `fixtures`, `__fixtures__`, `testdata` or `examples` are ignored.

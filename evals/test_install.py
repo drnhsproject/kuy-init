@@ -188,6 +188,43 @@ class InstallTest(unittest.TestCase):
         self.assertEqual(self.mode(commit=False), "greenfield")
 
 
+    def rule_text(self, number):
+        [path] = (self.root / ".agents" / "rules").glob(f"{number}-*.md")
+        return path.read_text(encoding="utf-8")
+
+    def test_new_project_standard_bans_comments_in_source_and_tests(self):
+        self.install()
+        text = self.rule_text("02")
+        for statement in ("source and test code carry no comments and no docstrings",
+                          "Configuration files are not covered",
+                          "**Only exception**: a directive that tooling needs",
+                          "**Code you touch**: remove its comments (tooling directives stay)",
+                          "leave untouched code as it is",
+                          "move a reason that still matters into a name, a test or the pull request description"):
+            self.assertIn(statement, text)
+        self.assertNotIn("explain why", text)
+        self.assertNotIn("section comment", text)
+
+    def test_existing_project_gets_no_comment_ban(self):
+        self.write("app.py")
+        self.install()
+        self.assertNotIn("02", self.rules())
+
+    def assert_process_rules_ask_for_no_comment(self):
+        self.install()
+        self.assertNotRegex(self.rule_text("08").lower(), r"comment|docstring")
+        exceptions = self.rule_text("09")
+        self.assertNotIn("TODO", exceptions)
+        self.assertNotIn("Mark the code", exceptions)
+        self.assertIn("in the pull request description, not in the code", exceptions)
+
+    def test_new_project_process_rules_ask_for_no_comment(self):
+        self.assert_process_rules_ask_for_no_comment()
+
+    def test_existing_project_process_rules_ask_for_no_comment(self):
+        self.write("app.py")
+        self.assert_process_rules_ask_for_no_comment()
+
     def test_hub_text_names_no_rule_range(self):
         self.install()
         hub = (self.root / "AGENTS.md").read_text(encoding="utf-8")
