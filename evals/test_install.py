@@ -219,13 +219,12 @@ class InstallTest(unittest.TestCase):
     def test_new_project_standard_bans_comments_in_source_and_tests(self):
         self.install()
         text = self.rule_text("02")
-        for statement in ("source and test code carry no comments and no docstrings",
+        for statement in ("do not add comments or docstrings to new or changed source and test code",
                           "Configuration files are not covered",
                           "**Only exception**: a directive that tooling needs",
-                          "**Code you touch**: remove its comments (tooling directives stay)",
-                          "leave untouched code as it is",
-                          "move a reason that still matters into a name, a test or the pull request description"):
+                          "**Existing comments**: leave them, commented-out code included, unless the user asks"):
             self.assertIn(statement, text)
+        self.assertNotIn("remove its comments", text)
         self.assertNotIn("explain why", text)
         self.assertNotIn("section comment", text)
 
