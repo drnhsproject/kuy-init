@@ -124,6 +124,30 @@ class InstallTest(unittest.TestCase):
         report = self.install()
         self.assertIn(".agents/rules/01-tech-stack.md", report["updated"])
 
+    def test_drafted_topics_survive_and_other_rules_match_a_bundled_install(self):
+        drafted = ("03-architecture.md", "06-testing.md")
+        with tempfile.TemporaryDirectory() as draft:
+            for name in drafted:
+                Path(draft, name).write_text(f"# Drafted {name}\n", encoding="utf-8")
+            self.install("--source", draft)
+        self.install()
+        rules = self.root / ".agents" / "rules"
+        for name in drafted:
+            self.assertEqual((rules / name).read_text(encoding="utf-8"), f"# Drafted {name}\n")
+        with tempfile.TemporaryDirectory() as tmp:
+            pure = Path(tmp) / "project"
+            pure.mkdir()
+            subprocess.run(["git", "init", "-q", str(pure)], check=True)
+            subprocess.run(
+                [sys.executable, str(SCRIPT), "install", "--root", str(pure), "--code-analysis", "skip"],
+                capture_output=True, text=True, check=True)
+            for name in sorted(p.name for p in rules.glob("[0-9][0-9]-*.md")):
+                if name in drafted or name.startswith("00"):
+                    continue
+                self.assertEqual((rules / name).read_text(encoding="utf-8"),
+                                 (pure / ".agents" / "rules" / name).read_text(encoding="utf-8"), name)
+            self.assertEqual(self.rules(), ALL)
+
 
     def mode(self, *files, commit=True):
         for rel in files:
