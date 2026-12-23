@@ -122,12 +122,24 @@ remaining topic, together in one `AskUserQuestion` call. In each question:
 
 A topic left neutral or skipped is unanswered. Never fill it with the recommended answer.
 
+Turn each answer into a draft rule. Do not rewrite the neutral text.
+
+1. Copy the topic's bundled rule (01, 03, 06 or 05) from `assets/rules/` to the draft folder, keeping its file name.
+2. Drop only the lines that contradict the answer. Keep every other line word for word.
+3. Add the answer, stating only what the user chose.
+4. In rule 01, replace `{{STACK}}` with the answer. The installer does not fill placeholders in a draft.
+
+Draft nothing for an unanswered topic, so the bundled install writes its neutral rule unchanged. That second install lists
+each draft under `kept_user_edited`; this is expected.
+
 ## Step 3 — Preview and confirm
 
 Show, compactly: mode and why, rule source per rule number (user / legacy file X / bundled), the files that will be
 created under `.agents/`, the `AGENTS.md` change, the ignore lines and which file they go into, and whether
 code-analysis will run or be skipped (graphify). Run `$K install --dry-run ...` for the exact file list.
+On a new project, also label each of the four interview topics as `user answer` (answered or already stated) or `bundled`.
 Ask once whether to proceed (`--yes` skips). If `.agents/` already exists, say which files will be kept as they are.
+If the user declines, stop. Run no install command, and create or change no file in the project.
 
 ## Step 4 — Install
 
